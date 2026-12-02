@@ -88,5 +88,10 @@ public class MainActivity extends Activity {
         "if(typeof u==='string'&&u.indexOf('blob:')===0){" +
         "var h=document.querySelector('#modal h3');saveBlobUrl(u,h?h.textContent:'IQC文档.pdf');return null;}" +
         "return wo?wo.apply(window,arguments):null;};" +
+        "window.dl=async function(path,fname){" +
+        "try{if(window.modal)modal('正在加载 '+fname+' …');" +
+        "var b=await rawBlob(path);var fr=new FileReader();" +
+        "fr.onload=function(){if(window.closeModal)closeModal();AndroidSave.openBase64(fname,fr.result.split(',')[1]);};" +
+        "fr.readAsDataURL(b);}catch(e){if(window.closeModal)closeModal();alert('打开失败:'+e.message);}};" +
         "})();";
 }

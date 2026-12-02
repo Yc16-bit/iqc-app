@@ -264,7 +264,8 @@ async function dl(path,fname){
   try{toast('正在加载 '+fname+' …');
     const b=await rawBlob(path);
     if(viewURL)URL.revokeObjectURL(viewURL);
-    viewURL=URL.createObjectURL(b);
+    const mt=/\.pdf$/i.test(fname)?'application/pdf':(/\.png$/i.test(fname)?'image/png':(/\.(jpe?g)$/i.test(fname)?'image/jpeg':(/\.(gif|webp|bmp)$/i.test(fname)?'image/'+fname.split('.').pop().toLowerCase():'application/octet-stream')));
+    viewURL=URL.createObjectURL(new Blob([b],{type:mt}));
     const u=viewURL;
     let body;
     if(/\.pdf$/i.test(fname)){body='<iframe src="'+u+'" style="width:100%;height:60vh;border:0;border-radius:8px;background:#fff"></iframe><div class="msg"><small>手机若预览空白或只有一页，点下方“新标签页打开”或“下载原件”。</small></div>';}
