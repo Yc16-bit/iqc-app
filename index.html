@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IQC 质量平台 · 云版</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#1f4e79">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IQC质量">
+<style>
+:root{--b:#1f4e79;--b2:#2e6da4;--bg:#f2f5f9;--bd:#e3e8ef;--tx:#1f2937;--mut:#6b7280;--ok:#16a34a;--warn:#d97706;--info:#2563eb;--bad:#dc2626;--sh:0 1px 3px rgba(16,24,40,.08),0 4px 14px rgba(16,24,40,.06)}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.65 "Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg);color:var(--tx)}
+button{cursor:pointer;border:1px solid var(--bd);background:#fff;border-radius:8px;padding:6px 14px;font-size:13px;color:var(--tx);transition:.15s}
+button:hover{border-color:var(--b2);color:var(--b2)}
+button.pri{background:linear-gradient(135deg,var(--b),var(--b2));color:#fff;border:none;box-shadow:var(--sh)}
+button.pri:hover{filter:brightness(1.08);color:#fff}
+button.ghost{border:none;background:transparent;color:var(--b2);padding:3px 8px;border-radius:6px}
+button.ghost:hover{background:#e8f0fe}
+button.danger{color:var(--bad)}
+button.danger:hover{background:#fee2e2;border-color:transparent}
+input,select,textarea{border:1px solid var(--bd);border-radius:8px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff;color:var(--tx);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--b2);box-shadow:0 0 0 3px rgba(46,109,164,.15)}
+header{background:linear-gradient(120deg,#173e63,#1f4e79 55%,#2e6da4);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5;box-shadow:var(--sh)}
+header .logo{width:34px;height:34px;border-radius:9px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+header h1{font-size:17px;margin:0;flex:1;font-weight:700}
+header h1 small{font-size:11px;font-weight:400;opacity:.75;margin-left:8px}
+header .who{font-size:12px;background:rgba(255,255,255,.14);padding:4px 12px;border-radius:999px}
+header button{background:rgba(255,255,255,.12);border:none;color:#fff}
+header button:hover{background:rgba(255,255,255,.25);color:#fff}
+nav{background:#fff;border-bottom:1px solid var(--bd);padding:0 24px;display:flex;gap:6px;position:sticky;top:58px;z-index:4;overflow-x:auto}
+nav button{border:none;background:none;padding:12px 16px;border-bottom:2px solid transparent;border-radius:0;color:var(--mut);font-size:14px;white-space:nowrap}
+nav button.on{border-bottom-color:var(--b);color:var(--b);font-weight:700}
+main{padding:20px 24px;max-width:1280px;margin:0 auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:12px 16px;box-shadow:var(--sh)}
+.stat b{display:block;font-size:22px;color:var(--b)}
+.stat span{font-size:12px;color:var(--mut)}
+.bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.bar input[type=search]{flex:1;min-width:220px}
+.tablewrap{background:#fff;border:1px solid var(--bd);border-radius:12px;box-shadow:var(--sh);overflow:auto;max-height:62vh}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th,td{padding:9px 12px;font-size:13px;text-align:left;vertical-align:top;border-bottom:1px solid var(--bd)}
+th{background:#f8fafc;color:var(--mut);font-weight:600;position:sticky;top:0;z-index:1;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfe}
+tbody tr:hover{background:#f0f6ff}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;background:#e8f0fe;color:var(--b)}
+.tag.st-待处理{background:#fef3c7;color:var(--warn)}
+.tag.st-处理中{background:#dbeafe;color:var(--info)}
+.tag.st-已关闭{background:#dcfce7;color:var(--ok)}
+.empty{padding:48px 0;text-align:center;color:var(--mut)}
+.empty div{font-size:34px;margin-bottom:8px;opacity:.5}
+.card{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:22px;box-shadow:var(--sh)}
+.mask{position:fixed;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:9}
+.modal{background:#fff;border-radius:14px;padding:22px;width:460px;max-height:88vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.modal h3{margin:0 0 14px;font-size:16px}
+.modal label{display:block;margin:10px 0 4px;font-size:12px;color:var(--mut)}
+.modal input,.modal select,.modal textarea{width:100%}
+.modal .act{margin-top:18px;display:flex;gap:10px;justify-content:flex-end}
+.drop{border:1.5px dashed var(--bd);border-radius:10px;padding:18px;text-align:center;color:var(--mut);font-size:13px;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--b2);background:#f0f6ff;color:var(--b2)}
+.loginwrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px;background:linear-gradient(135deg,#0d2438 0%,#173e63 45%,#1f4e79 75%,#2e6da4 100%)}
+.loginform{width:380px;padding:30px;border:none;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.loginform h3{margin:0 0 4px;font-size:20px}
+.loginform label{display:block;margin:12px 0 5px;font-size:12px;color:var(--mut)}
+.loginform input{width:100%}
+.loginbtn{width:100%;padding:11px;margin-top:14px;font-size:15px;letter-spacing:6px;border-radius:10px}
+.msg{color:var(--bad);font-size:12px;min-height:18px;margin-top:6px}
+.hide{display:none}
+small{color:var(--mut)}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 26px}
+#toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 20px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:20}
+#toast.show{opacity:.95}
+#offbanner{background:#fef3c7;color:#92400e;font-size:12px;text-align:center;padding:5px}
+@media(max-width:720px){main{padding:14px}header{padding:10px 14px}nav{padding:0 10px;top:54px}.tablewrap{max-height:none}}
+</style>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});}
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;const b=document.getElementById('installBtn');if(b)b.classList.remove('hide');});
+function doInstall(){if(deferredInstall){deferredInstall.prompt();deferredInstall.userChoice.then(()=>{deferredInstall=null;const b=document.getElementById('installBtn');if(b)b.classList.add('hide');});}}
+</script>
+</head>
+<body>
+<div id="gate" class="loginwrap">
+  <div class="card loginform">
+    <h3 id="g_title">解锁资料库</h3>
+    <small id="g_sub">个人专属 · 数据存于你的 GitHub 私有仓库</small>
+    <label id="g_l1">密码</label><input id="gp1" type="password">
+    <div id="g_wrap2" class="hide"><label>再输一次</label><input id="gp2" type="password"></div>
+    <div class="msg" id="gmsg"></div>
+    <button class="pri loginbtn" onclick="gateGo()">进 入</button>
+  </div>
+</div>
+<div id="app" class="hide">
+<div id="offbanner" class="hide">离线模式：显示本机缓存数据，联网后点“同步”刷新</div>
+<header><div class="logo">IQC</div><h1>质量平台<small>个人云版 · GitHub</small></h1><span class="who" id="who"></span><button id="installBtn" class="hide" onclick="doInstall()">装为APP</button><button onclick="syncNow()">同步</button><button onclick="lockNow()">锁定</button></header>
+<nav id="nav">
+  <button data-t="docs" class="on">质量文档库</button>
+  <button data-t="parts">料号查询</button>
+  <button data-t="issues">来料异常</button>
+  <button data-t="set">云设置</button>
+</nav>
+<main>
+  <section id="t-docs">
+    <div class="stats" id="dstats"></div>
+    <div class="bar">
+      <input type="search" id="dq" placeholder="搜索标题 / 料号 / 备注，输入即查">
+      <select id="dcat"><option value="">全部类别</option><option>SIP</option><option>检验报告</option><option>标准规范</option><option>检验记录</option><option>质量分析</option><option>认证合规</option><option>其他</option></select>
+      <button class="pri" onclick="openUpload()">＋ 上传文档</button>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th>标题</th><th>类别</th><th>料号</th><th>版本</th><th>上传人</th><th>时间</th><th>操作</th></tr></thead><tbody id="docs"></tbody></table></div>
+  </section>
+  <section id="t-parts" class="hide">
+    <div class="bar">
+      <input type="search" id="pq" placeholder="搜索料号 / 名称 / 车型 / 供应商 / 组别，输入即查">
+      <select id="pg" style="width:auto">
+        <option value="">全部组别</option><option>结构组</option><option>塑件组</option><option>电器组</option><option>铁件组</option><option>U系列</option><option>自平衡</option><option value="/">/（未标注）</option>
+      </select>
+      <button onclick="openPart()">＋ 新增料号</button>
+      <button onclick="openImport()">CSV 导入</button>
+      <small id="pcount"></small>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th>料号</th><th>组别</th><th>名称</th><th>车型</th><th>供应商</th><th>备注</th><th>操作</th></tr></thead><tbody id="parts"></tbody></table></div>
+  </section>
+  <section id="t-issues" class="hide">
+    <div class="bar"><button class="pri" onclick="openIssue()">＋ 登记异常</button><small>状态流转：待处理 → 处理中 → 已关闭</small></div>
+    <div class="tablewrap"><table><thead><tr><th>时间</th><th>料号</th><th>描述</th><th>状态</th><th>负责人</th><th>操作</th></tr></thead><tbody id="issues"></tbody></table></div>
+  </section>
+  <section id="t-set" class="hide">
+    <div class="card" style="max-width:640px">
+      <h3 style="margin:0 0 10px">GitHub 云仓连接</h3>
+      <label>GitHub 用户名（owner）</label><input id="s_owner" placeholder="你的GitHub登录名">
+      <label>私有数据仓库名</label><input id="s_repo" value="iqc-data">
+      <label>Personal Access Token（classic，勾选 repo 权限）</label><input id="s_token" type="password" placeholder="github_pat_… 或 ghp_…">
+      <div class="msg" id="s_msg"></div>
+      <div class="act" style="display:flex;gap:10px;margin-top:14px">
+        <button onclick="saveSet()">保存</button>
+        <button class="pri" onclick="testSet()">保存并测试连接</button>
+        <button onclick="exportJson()">导出JSON备份</button>
+      </div>
+      <p style="margin-top:16px"><small>
+        架构：APP 外壳放在公开仓库（仅代码，无数据）经 GitHub Pages 托管；全部料号 / 文档 / 异常记录存于<b>私有仓库</b>，仅你的 Token 可读写。<br>
+        Token 只保存在本机浏览器，不会上传到任何第三方；不用时可在 GitHub 设置里随时撤销。<br>
+        同步时间：<span id="s_sync">—</span>
+      </small></p>
+    </div>
+  </section>
+</main>
+<footer>IQC 质量平台 · 个人云版 · 数据属于你的 GitHub 私有仓库</footer>
+</div>
+<div id="mask" class="mask hide"><div class="modal" id="modal"></div></div>
+<div id="toast"></div>
+<script>
+const LS=localStorage;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=t=>new Date(t*1000).toLocaleString('zh-CN',{hour12:false});
+let CFG={owner:LS.gh_owner||'',repo:LS.gh_repo||'iqc-data',token:LS.gh_token||''};
+let DB={manifest:{docs:[]},parts:{rows:[]},issues:{rows:[]}};
+let OFFLINE=false,USER='me',toastTimer=0,pickFile=null;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2400);}
+function modal(html){$('modal').innerHTML=html;$('mask').classList.remove('hide');}
+function closeModal(){$('mask').classList.add('hide');}
+$('mask').onclick=e=>{if(e.target===$('mask'))closeModal();};
+/* ---------- 本地口令_gate ---------- */
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+const firstRun=!LS.iqc_gate;
+if(firstRun){$('g_title').textContent='设置本机密码';$('g_sub').textContent='首次使用：设一个只在这台设备用的解锁密码';$('g_wrap2').classList.remove('hide');$('g_l1').textContent='新密码';}
+async function gateGo(){
+  const p=$('gp1').value;
+  if(firstRun){if(p.length<4){$('gmsg').textContent='至少4位';return;}if(p!==$('gp2').value){$('gmsg').textContent='两次不一致';return;}LS.iqc_gate=await sha('iqc'+p);enterApp();return;}
+  if(await sha('iqc'+p)===LS.iqc_gate){enterApp();}else{$('gmsg').textContent='密码不对';}
+}
+$('gp1').addEventListener('keydown',e=>{if(e.key==='Enter')gateGo();});
+function enterApp(){$('gate').classList.add('hide');$('app').classList.remove('hide');$('who').textContent='个人专属';loadAll();}
+function lockNow(){$('app').classList.add('hide');$('gate').classList.remove('hide');$('gp1').value='';}
+/* ---------- IndexedDB 缓存 ---------- */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('iqc-cloud',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function cacheSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
+async function cacheGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+/* ---------- GitHub API ---------- */
+function gh(path,opt){opt=opt||{};return fetch('https://api.github.com'+path,Object.assign({},opt,{headers:Object.assign({'Authorization':'Bearer '+CFG.token,'Accept':'application/vnd.github+json'},opt.headers||{},opt.body?{'Content-Type':'application/json'}:{})}));}
+function repoBase(){return '/repos/'+CFG.owner+'/'+CFG.repo;}
+async function rawText(path){const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(r.status===404)return null;if(!r.ok)throw new Error('读取 '+path+' 失败 '+r.status);return await r.text();}
+async function rawBlob(path){const hit=await cacheGet('file:'+path);if(hit)return hit;const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(!r.ok)throw new Error('下载失败 '+r.status);const b=await r.blob();cacheSet('file:'+path,b);return b;}
+async function fileSha(path){const r=await gh(repoBase()+'/contents/'+path);if(r.status===404)return null;if(!r.ok)throw new Error('meta '+r.status);return (await r.json()).sha;}
+function b64buf(buf){const u8=new Uint8Array(buf);let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s);}
+function b64str(s){return b64buf(new TextEncoder().encode(s).buffer);}
+async function commitFiles(files,msg){
+  let ref=await gh(repoBase()+'/git/ref/heads/main');
+  if(ref.status===404){await gh(repoBase()+'/contents/manifest.json',{method:'PUT',body:JSON.stringify({message:'init',content:b64str(JSON.stringify(DB.manifest))})});ref=await gh(repoBase()+'/git/ref/heads/main');}
+  if(!ref.ok)throw new Error('仓库不可达 '+ref.status);
+  const commitSha=(await ref.json()).object.sha;
+  const treeSha=(await (await gh(repoBase()+'/git/commits/'+commitSha)).json()).tree.sha;
+  const tree=[];
+  for(const f of files){
+    if(f.content==null){tree.push({path:f.path,mode:'100644',type:'blob',sha:null});continue;}
+    const br=await gh(repoBase()+'/git/blobs',{method:'POST',body:JSON.stringify({content:f.content,encoding:'base64'})});
+    if(!br.ok)throw new Error('blob '+br.status);
+    tree.push({path:f.path,mode:'100644',type:'blob',sha:(await br.json()).sha});
+  }
+  const nt=await gh(repoBase()+'/git/trees',{method:'POST',body:JSON.stringify({base_tree:treeSha,tree})});
+  if(!nt.ok)throw new Error('tree '+nt.status);
+  const nc=await gh(repoBase()+'/git/commits',{method:'POST',body:JSON.stringify({message:msg,tree:(await nt.json()).sha,parents:[commitSha]})});
+  if(!nc.ok)throw new Error('commit '+nc.status);
+  const up=await gh(repoBase()+'/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:(await nc.json()).sha})});
+  if(!up.ok)throw new Error('ref '+up.status);
+}
+async function putJson(path,obj,msg){const sha=await fileSha(path);const r=await gh(repoBase()+'/contents/'+path,{method:'PUT',body:JSON.stringify({message:msg,content:b64str(JSON.stringify(obj)),sha:sha||undefined})});if(!r.ok)throw new Error('写入 '+path+' '+r.status);}
+/* ---------- 加载 / 同步 ---------- */
+async function loadAll(){
+  if(!CFG.owner||!CFG.token){OFFLINE=true;$('offbanner').classList.remove('hide');$('offbanner').textContent='尚未连接云仓：请到“云设置”填写用户名与 Token';const c=await cacheGet('db');if(c)DB=c;renderAll();return;}
+  try{
+    const m=await rawText('manifest.json'),p=await rawText('parts.json'),i=await rawText('issues.json');
+    DB.manifest=m?JSON.parse(m):{docs:[]};DB.parts=p?JSON.parse(p):{rows:[]};DB.issues=i?JSON.parse(i):{rows:[]};
+    OFFLINE=false;LS.gh_sync=Date.now();await cacheSet('db',DB);
+  }catch(e){OFFLINE=true;const c=await cacheGet('db');if(c)DB=c;toast('云仓读取失败，使用缓存：'+e.message);}
+  $('offbanner').classList.toggle('hide',!OFFLINE);
+  if(OFFLINE)$('offbanner').textContent='离线模式：显示本机缓存数据，联网后点“同步”刷新';
+  renderAll();
+}
+function syncNow(){loadAll().then(()=>toast(OFFLINE?'仍离线':'已同步 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})));}
+function renderAll(){loadDocs();loadParts();loadIssues();$('s_sync').textContent=LS.gh_sync?fmt(LS.gh_sync/1000):'—';$('s_owner').value=CFG.owner;$('s_repo').value=CFG.repo;$('s_token').value=CFG.token;}
+/* ---------- 文档 ---------- */
+function latest(d){return d.versions[d.versions.length-1];}
+function loadDocs(){
+  const q=($('dq').value||'').toLowerCase(),cat=$('dcat').value;
+  const all=DB.manifest.docs;
+  const rows=all.filter(d=>(!cat||d.cat===cat)&&(!q||(d.title+' '+d.partno+' '+(latest(d).notes||'')).toLowerCase().includes(q)));
+  const cnt=c=>all.filter(d=>d.cat===c).length;
+  $('dstats').innerHTML=`<div class="stat"><b>${all.length}</b><span>文档总数</span></div><div class="stat"><b>${cnt('SIP')}</b><span>SIP / 指导书</span></div><div class="stat"><b>${cnt('检验报告')}</b><span>检验报告</span></div><div class="stat"><b>${cnt('质量分析')}</b><span>质量分析</span></div><div class="stat"><b>${cnt('认证合规')}</b><span>认证合规</span></div><div class="stat"><b>${cnt('检验记录')+cnt('标准规范')+cnt('其他')}</b><span>记录 / 标准 / 其他</span></div>`;
+  $('docs').innerHTML=rows.map(d=>{const v=latest(d);return `<tr><td>${esc(d.title)}</td><td><span class="tag">${esc(d.cat)}</span></td><td>${esc(d.partno)||'<small>—</small>'}</td><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td class="ops"><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button><button class="ghost" onclick="vers('${esc(d.dkey)}')">历史</button><button class="ghost" onclick='newVer(${JSON.stringify(d.dkey)},${JSON.stringify(d.title)},${JSON.stringify(d.cat)},${JSON.stringify(d.partno)},${JSON.stringify(v.ver)})'>新版</button><button class="ghost danger" onclick="delVer('${esc(d.dkey)}',${v.id})">删除</button></td></tr>`;}).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>暂无文档，点击右上“上传文档”开始收录</div></td></tr>';
+}
+async function dl(path,fname){
+  try{const b=await rawBlob(path);const u=URL.createObjectURL(b);
+    if(/\.pdf$/i.test(fname)){window.open(u,'_blank');}else{const a=document.createElement('a');a.href=u;a.download=fname;a.click();}
+    setTimeout(()=>URL.revokeObjectURL(u),60000);
+  }catch(e){toast(e.message);}
+}
+function vers(key){
+  const d=DB.manifest.docs.find(x=>x.dkey===key);if(!d)return;
+  modal('<h3>版本历史 · '+esc(d.title)+'</h3><div class="tablewrap" style="max-height:50vh"><table><tr><th>版本</th><th>上传人</th><th>时间</th><th>文件</th></tr>'+d.versions.slice().reverse().map(v=>`<tr><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button></td></tr>`).join('')+'</table></div><div class="act"><button onclick="closeModal()">关闭</button></div>');
+}
+function nextVer(v){const m=/^([A-Z])\/(\d+)$/.exec(v||'');return m?m[1]+'/'+(+m[2]+1):'A/1';}
+function openUpload(pre){
+  pickFile=null;
+  modal(`<h3>${pre?'上传新版本':'上传文档'}</h3>
+  <label>标题</label><input id="m_title" value="${pre?esc(pre.title):''}">
+  <label>类别</label><select id="m_cat">${['SIP','检验报告','标准规范','检验记录','质量分析','认证合规','其他'].map(c=>`<option ${pre&&pre.cat===c?'selected':''}>${c}</option>`).join('')}</select>
+  <label>料号（可选）</label><input id="m_part" value="${pre?esc(pre.partno):''}">
+  <label>版本号</label><input id="m_ver" value="${pre?esc(nextVer(pre.version)):'A/0'}">
+  <label>备注</label><textarea id="m_note" rows="2"></textarea>
+  <label>文件（≤50MB）</label><div class="drop" id="drop">点击选择或拖拽文件到此处</div><input id="m_file" type="file" class="hide">
+  <div class="msg" id="m_msg"></div>
+  <div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doUpload('${pre?esc(pre.dkey):''}')">提交到云仓</button></div>`);
+  const d=$('drop'),f=$('m_file');
+  d.onclick=()=>f.click();
+  f.onchange=()=>{if(f.files[0])setFile(f.files[0]);};
+  d.ondragover=e=>{e.preventDefault();d.classList.add('over');};
+  d.ondragleave=()=>d.classList.remove('over');
+  d.ondrop=e=>{e.preventDefault();d.classList.remove('over');if(e.dataTransfer.files[0])setFile(e.dataTransfer.files[0]);};
+}
+function setFile(f){pickFile=f;$('drop').innerHTML=`已选择：<b>${esc(f.name)}</b>（${(f.size/1048576).toFixed(2)} MB）`;}
+function newVer(key,title,cat,part,ver){openUpload({dkey:key,title,cat,partno:part,version:ver||'A/0'});}
+async function doUpload(key){
+  const f=pickFile||$('m_file').files[0];if(!f){$('m_msg').textContent='请选择文件';return;}
+  if(f.size>50*1048576){$('m_msg').textContent='超过50MB限制';return;}
+  if(!CFG.owner||!CFG.token){$('m_msg').textContent='请先在云设置连接GitHub';return;}
+  $('m_msg').textContent='上传中…';
+  try{
+    const b64=b64buf(await f.arrayBuffer());
+    const title=$('m_title').value||f.name,cat=$('m_cat').value,part=$('m_part').value,ver=$('m_ver').value,note=$('m_note').value;
+    const dkey=key||('d'+Date.now());
+    const safe=f.name.replace(/[\\/:*?"<>|]/g,'_');
+    const path='docs/'+dkey+'/'+ver.replace('/','_')+'_'+safe;
+    let d=DB.manifest.docs.find(x=>x.dkey===dkey);
+    if(!d){d={dkey,title,cat,partno:part,versions:[]};DB.manifest.docs.push(d);}
+    d.title=title;d.cat=cat;d.partno=part;
+    d.versions.push({id:Date.now(),ver,ts:Math.floor(Date.now()/1000),path,fname:f.name,size:f.size,uploader:USER,notes:note});
+    await commitFiles([{path,content:b64},{path:'manifest.json',content:b64str(JSON.stringify(DB.manifest))}],'doc: '+title+' '+ver);
+    await cacheSet('db',DB);closeModal();toast('已提交到云仓');loadDocs();
+  }catch(e){$('m_msg').textContent=e.message;}
+}
+async function delVer(key,id){
+  if(!confirm('删除该版本？云仓文件一并移除'))return;
+  const d=DB.manifest.docs.find(x=>x.dkey===key);if(!d)return;
+  const v=d.versions.find(x=>x.id===id);if(!v)return;
+  d.versions=d.versions.filter(x=>x.id!==id);
+  const files=[{path:v.path,content:null}];
+  if(!d.versions.length)DB.manifest.docs=DB.manifest.docs.filter(x=>x.dkey!==key);
+  files.push({path:'manifest.json',content:b64str(JSON.stringify(DB.manifest))});
+  try{await commitFiles(files,'del: '+v.path);await cacheSet('db',DB);toast('已删除');loadDocs();}catch(e){toast(e.message);}
+}
+/* ---------- 料号 ---------- */
+function loadParts(){
+  const q=($('pq').value||'').toLowerCase(),g=$('pg').value;
+  const all=DB.parts.rows;
+  const rows=all.filter(r=>(!g||r.grp===g)&&(!q||(r.partno+' '+r.name+' '+r.model+' '+r.supplier+' '+r.grp).toLowerCase().includes(q)));
+  $('pcount').textContent='共 '+all.length+' 条'+(rows.length<all.length?'，当前显示 '+rows.length+' 条':'');
+  $('parts').innerHTML=rows.slice(0,500).map(r=>`<tr><td><b>${esc(r.partno)}</b></td><td>${r.grp?`<span class="tag">${esc(r.grp)}</span>`:'<small>—</small>'}</td><td>${esc(r.name)||'<small>—</small>'}</td><td>${esc(r.model)}</td><td>${esc(r.supplier)}</td><td>${esc(r.note)||'<small>—</small>'}</td><td class="ops"><button class="ghost danger" onclick="delPart('${esc(r.partno)}')">删除</button></td></tr>`).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>暂无料号，可新增或 CSV 导入</div></td></tr>';
+}
+function openPart(){modal(`<h3>新增料号</h3><label>料号</label><input id="p_no"><label>组别</label><input id="p_grp" placeholder="结构组 / 塑件组 / 电器组 / 铁件组…"><label>名称</label><input id="p_name"><label>车型</label><input id="p_model"><label>供应商</label><input id="p_sup"><label>备注</label><input id="p_note"><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doPart()">保存到云仓</button></div>`);}
+async function doPart(){
+  const no=$('p_no').value.trim();if(!no){$('m_msg').textContent='料号必填';return;}
+  if(DB.parts.rows.some(r=>r.partno===no)){$('m_msg').textContent='料号已存在';return;}
+  DB.parts.rows.push({partno:no,grp:$('p_grp').value,name:$('p_name').value,model:$('p_model').value,supplier:$('p_sup').value,note:$('p_note').value});
+  try{await putJson('parts.json',DB.parts,'part: +'+no);await cacheSet('db',DB);closeModal();toast('已保存');loadParts();}catch(e){$('m_msg').textContent=e.message;}
+}
+async function delPart(no){
+  if(!confirm('删除料号 '+no+' ？'))return;
+  DB.parts.rows=DB.parts.rows.filter(r=>r.partno!==no);
+  try{await putJson('parts.json',DB.parts,'part: -'+no);await cacheSet('db',DB);toast('已删除');loadParts();}catch(e){toast(e.message);}
+}
+function openImport(){modal(`<h3>CSV 导入</h3><p><small>每行：料号,名称,车型,供应商,备注,组别（首行表头自动跳过）</small></p><input type="file" id="i_file" accept=".csv,.txt" style="width:100%;margin-bottom:8px"><textarea id="i_csv" rows="7" style="width:100%" placeholder="粘贴 CSV 内容"></textarea><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doImport()">导入到云仓</button></div>`);
+  $('i_file').onchange=async e=>{const f=e.target.files[0];if(f)$('i_csv').value=await f.text();};}
+async function doImport(){
+  const lines=$('i_csv').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  let n=0;
+  for(const l of lines){const c=l.split(',').map(x=>x.trim());if(c[0]==='料号')continue;if(!c[0])continue;
+    if(DB.parts.rows.some(r=>r.partno===c[0]))continue;
+    DB.parts.rows.push({partno:c[0],name:c[1]||'',model:c[2]||'',supplier:c[3]||'',note:c[4]||'',grp:c[5]||''});n++;}
+  if(!n){$('m_msg').textContent='没有新增行（可能已存在）';return;}
+  try{await putJson('parts.json',DB.parts,'import '+n+' parts');await cacheSet('db',DB);closeModal();toast('导入 '+n+' 行');loadParts();}catch(e){$('m_msg').textContent=e.message;}
+}
+/* ---------- 异常 ---------- */
+function loadIssues(){
+  const rows=DB.issues.rows.slice().reverse();
+  $('issues').innerHTML=rows.map(r=>`<tr><td><small>${fmt(r.ts)}</small></td><td>${esc(r.partno)}</td><td>${esc(r.descr)}</td><td><span class="tag st-${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.owner)}</td><td class="ops"><button class="ghost" onclick='openIssue(${r.id},${JSON.stringify(r.status)},${JSON.stringify(r.owner)})'>更新</button></td></tr>`).join('')||'<tr><td colspan="6"><div class="empty"><div>▦</div>暂无异常记录</div></td></tr>';
+}
+function openIssue(id,st,ow){modal(`<h3>${id?'更新异常':'登记异常'}</h3>${id?'':`<label>料号</label><input id="s_part"><label>描述</label><textarea id="s_desc" rows="3"></textarea>`}<label>状态</label><select id="s_st">${['待处理','处理中','已关闭'].map(s=>`<option ${st===s?'selected':''}>${s}</option>`).join('')}</select><label>负责人</label><input id="s_ow" value="${esc(ow||USER)}"><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doIssue(${id||0})">保存到云仓</button></div>`);}
+async function doIssue(id){
+  if(id){const r=DB.issues.rows.find(x=>x.id===id);if(r){r.status=$('s_st').value;r.owner=$('s_ow').value;}}
+  else{DB.issues.rows.push({id:Date.now(),ts:Math.floor(Date.now()/1000),partno:$('s_part').value,descr:$('s_desc').value,status:$('s_st').value,owner:$('s_ow').value});}
+  try{await putJson('issues.json',DB.issues,'issue update');await cacheSet('db',DB);closeModal();toast('已保存');loadIssues();}catch(e){$('m_msg').textContent=e.message;}
+}
+/* ---------- 设置 ---------- */
+function saveSet(){CFG.owner=$('s_owner').value.trim();CFG.repo=$('s_repo').value.trim()||'iqc-data';CFG.token=$('s_token').value.trim();LS.gh_owner=CFG.owner;LS.gh_repo=CFG.repo;LS.gh_token=CFG.token;toast('已保存');}
+async function testSet(){saveSet();try{const r=await gh(repoBase());if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();$('s_msg').textContent='';toast('连接成功：'+j.full_name+(j.private?'（私有✓）':'（公开⚠建议改私有）'));syncNow();}catch(e){$('s_msg').textContent='连接失败：'+e.message;}}
+function exportJson(){const blob=new Blob([JSON.stringify({exported:new Date().toISOString(),manifest:DB.manifest,parts:DB.parts,issues:DB.issues},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='IQC云仓备份_'+new Date().toISOString().slice(0,10)+'.json';a.click();}
+/* ---------- 导航 ---------- */
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
+  LS.iqc_tab=b.dataset.t;
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  ['docs','parts','issues','set'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
+  ({docs:loadDocs,parts:loadParts,issues:loadIssues,set:renderAll})[b.dataset.t]();
+});
+let deb=0;
+$('dq').addEventListener('input',()=>{clearTimeout(deb);deb=setTimeout(loadDocs,200);});
+$('dcat').addEventListener('change',loadDocs);
+$('pq').addEventListener('input',()=>{clearTimeout(deb);deb=setTimeout(loadParts,200);});
+$('pg').addEventListener('change',loadParts);
+</script>
+</body>
+</html>
