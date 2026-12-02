@@ -1,0 +1,64 @@
+name: Android APK
+on:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Signing key (stable, stored in private data repo)
+        env:
+          DATA_TOKEN: ${{ secrets.GH_DATA_TOKEN }}
+        run: |
+          set -e
+          code=$(curl -s -o ks.b64 -w '%{http_code}' -H "Authorization: Bearer $DATA_TOKEN" \
+            -H 'Accept: application/vnd.github.raw+json' \
+            https://api.github.com/repos/Yc16-bit/iqc-data/contents/signing/keystore.b64)
+          if [ "$code" != "200" ]; then
+            keytool -genkeypair -keystore signing.keystore -alias iqc -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass iqc2026 -keypass iqc2026 \
+              -dname 'CN=IQC Personal, OU=IQC, O=Yc16, C=CN'
+            base64 -w0 signing.keystore > ks.b64
+            python3 - <<'PY'
+            import base64, json, os, urllib.request
+            body = {'message': 'android signing keystore (stable)',
+                    'content': open('ks.b64').read().strip(),
+                    'branch': 'main'}
+            req = urllib.request.Request(
+                'https://api.github.com/repos/Yc16-bit/iqc-data/contents/signing/keystore.b64',
+                data=json.dumps(body).encode(), method='PUT',
+                headers={'Authorization': 'Bearer ' + os.environ['DATA_TOKEN'],
+                         'Accept': 'application/vnd.github+json',
+                         'User-Agent': 'iqc-apk', 'Content-Type': 'application/json'})
+            print('keystore stored:', urllib.request.urlopen(req).status)
+            PY
+          fi
+          base64 -d ks.b64 > signing.keystore
+          echo "KS_PATH=$PWD/signing.keystore" >> $GITHUB_ENV
+          echo "KS_PASS=iqc2026" >> $GITHUB_ENV
+
+      - name: Build release APK
+        run: gradle -p android assembleRelease --no-daemon
+
+      - name: Fingerprint
+        run: |
+          keytool -list -v -keystore signing.keystore -storepass iqc2026 \
+            | awk '/SHA256:/{print $2}' > fingerprint.txt
+          cat fingerprint.txt
+
+      - name: Publish APK via Pages + fingerprint
+        run: |
+          set -e
+          mkdir -p dl
+          cp android/app/build/outputs/apk/release/app-release.apk dl/IQC-Android-v1.0.apk
+          git config user.name 'iqc-bot'
+          git config user.email 'bot@users.noreply.github.com'
+          git add dl/IQC-Android-v1.0.apk fingerprint.txt
+          git commit -m 'android v1.0 apk + signing fingerprint'
+          git push
