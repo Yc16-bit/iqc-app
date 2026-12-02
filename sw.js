@@ -1,5 +1,5 @@
 /* IQC 个人云版 PWA SW：外壳预缓存，离线可开；数据离线由 IndexedDB 承担 */
-const C = 'iqc-cloud-pwa-v1';
+const C = 'iqc-cloud-pwa-v2';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
