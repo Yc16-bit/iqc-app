@@ -247,12 +247,16 @@ function syncNow(){loadAll().then(()=>toast(OFFLINE?'仍离线':'已同步 '+new
 function renderAll(){loadDocs();loadParts();loadIssues();loadLedger();loadScore();loadPlan();$('s_sync').textContent=LS.gh_sync?fmt(LS.gh_sync/1000):'—';$('s_owner').value=CFG.owner;$('s_repo').value=CFG.repo;$('s_token').value=CFG.token;}
 /* ---------- 文档 ---------- */
 function latest(d){return d.versions[d.versions.length-1];}
+const BASE_CATS=['SIP','检验报告','标准规范','检验记录','质量分析','认证合规','图纸','规格书','国家标准','整改报告','不良分析','五原则分析','其他'];
+function allCats(){const s=new Set(BASE_CATS);DB.manifest.docs.forEach(d=>s.add(d.cat));return [...s];}
 function loadDocs(){
+  const sel=$('dcat');const cur=sel.value;sel.innerHTML='<option value="">全部类别</option>'+allCats().map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
   const q=($('dq').value||'').toLowerCase(),cat=$('dcat').value;
   const all=DB.manifest.docs;
   const rows=all.filter(d=>(!cat||d.cat===cat)&&(!q||(d.title+' '+d.partno+' '+(latest(d).notes||'')).toLowerCase().includes(q)));
-  const cnt=c=>all.filter(d=>d.cat===c).length;
-  $('dstats').innerHTML=`<div class="stat"><b>${all.length}</b><span>文档总数</span></div><div class="stat"><b>${cnt('SIP')}</b><span>SIP / 指导书</span></div><div class="stat"><b>${cnt('检验报告')}</b><span>检验报告</span></div><div class="stat"><b>${cnt('质量分析')}</b><span>质量分析</span></div><div class="stat"><b>${cnt('认证合规')}</b><span>认证合规</span></div><div class="stat"><b>${cnt('检验记录')+cnt('标准规范')+cnt('其他')}</b><span>记录 / 标准 / 其他</span></div>`;
+  const counts={};all.forEach(d=>counts[d.cat]=(counts[d.cat]||0)+1);
+  const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  $('dstats').innerHTML=`<div class="stat"><b>${all.length}</b><span>文档总数</span></div>`+top.map(([c,n])=>`<div class="stat"><b>${n}</b><span>${esc(c)}</span></div>`).join('');
   $('docs').innerHTML=rows.map(d=>{const v=latest(d);return `<tr><td>${esc(d.title)}</td><td><span class="tag">${esc(d.cat)}</span></td><td>${esc(d.partno)||'<small>—</small>'}</td><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td class="ops"><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button><button class="ghost" onclick="vers('${esc(d.dkey)}')">历史</button><button class="ghost" onclick='newVer(${JSON.stringify(d.dkey)},${JSON.stringify(d.title)},${JSON.stringify(d.cat)},${JSON.stringify(d.partno)},${JSON.stringify(v.ver)})'>新版</button><button class="ghost danger" onclick="delVer('${esc(d.dkey)}',${v.id})">删除</button></td></tr>`;}).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>暂无文档，点击右上“上传文档”开始收录</div></td></tr>';
 }
 let viewURL=null;
@@ -280,7 +284,7 @@ function openUpload(pre){
   pickFile=null;
   modal(`<h3>${pre?'上传新版本':'上传文档'}</h3>
   <label>标题</label><input id="m_title" value="${pre?esc(pre.title):''}">
-  <label>类别</label><select id="m_cat">${['SIP','检验报告','标准规范','检验记录','质量分析','认证合规','其他'].map(c=>`<option ${pre&&pre.cat===c?'selected':''}>${c}</option>`).join('')}</select>
+  <label>类别</label><select id="m_cat">${allCats().map(c=>`<option ${pre&&pre.cat===c?'selected':''}>${c}</option>`).join('')}</select>
   <label>料号（可选）</label><input id="m_part" value="${pre?esc(pre.partno):''}">
   <label>版本号</label><input id="m_ver" value="${pre?esc(nextVer(pre.version)):'A/0'}">
   <label>备注</label><textarea id="m_note" rows="2"></textarea>
