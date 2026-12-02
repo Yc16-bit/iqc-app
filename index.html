@@ -35,9 +35,16 @@ nav button{border:none;background:none;padding:12px 16px;border-bottom:2px solid
 nav button.on{border-bottom-color:var(--b);color:var(--b);font-weight:700}
 main{padding:20px 24px;max-width:1280px;margin:0 auto}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-.stat{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:12px 16px;box-shadow:var(--sh)}
+.stat{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:12px 16px;box-shadow:var(--sh);cursor:pointer;transition:.15s;user-select:none}
+.stat:hover{border-color:var(--b2);transform:translateY(-1px)}
+.stat:active{transform:scale(.97)}
+.stat.on{border-color:var(--b);background:#eef4fb;box-shadow:0 0 0 2px rgba(31,78,121,.18)}
 .stat b{display:block;font-size:22px;color:var(--b)}
 .stat span{font-size:12px;color:var(--mut)}
+.stathint{grid-column:1/-1;text-align:right;font-size:12px;color:var(--mut)}
+.tlink{border:none;background:none;padding:0;text-align:left;font-weight:600;color:var(--tx);font-size:13px;border-radius:4px}
+.tlink:hover{color:var(--b2);background:none}
+.plink{cursor:pointer;color:var(--b2)}
 .bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
 .bar input[type=search]{flex:1;min-width:220px}
 .tablewrap{background:#fff;border:1px solid var(--bd);border-radius:12px;box-shadow:var(--sh);overflow:auto;max-height:62vh}
@@ -58,7 +65,7 @@ tbody tr:hover{background:#f0f6ff}
 .empty div{font-size:34px;margin-bottom:8px;opacity:.5}
 .card{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:22px;box-shadow:var(--sh)}
 .mask{position:fixed;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:9}
-.modal{background:#fff;border-radius:14px;padding:22px;width:460px;max-height:88vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.modal{background:#fff;border-radius:14px;padding:22px;width:460px;max-width:94vw;max-height:88vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.25)}
 .modal h3{margin:0 0 14px;font-size:16px}
 .modal label{display:block;margin:10px 0 4px;font-size:12px;color:var(--mut)}
 .modal input,.modal select,.modal textarea{width:100%}
@@ -78,7 +85,13 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 26px}
 #toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 20px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:20}
 #toast.show{opacity:.95}
 #offbanner{background:#fef3c7;color:#92400e;font-size:12px;text-align:center;padding:5px}
-@media(max-width:720px){main{padding:14px}header{padding:10px 14px}nav{padding:0 10px;top:54px}.tablewrap{max-height:none}}
+@media(max-width:720px){main{padding:14px}header{padding:10px 14px}nav{padding:0 10px;top:54px}.tablewrap{max-height:none}
+.stats{grid-template-columns:repeat(2,1fr);gap:8px}.stat{padding:10px 12px}.stat b{font-size:19px}
+.modal{padding:16px}.bar input[type=search]{min-width:150px}
+#t-docs th:nth-child(5),#t-docs td:nth-child(5){display:none}
+#t-docs th:nth-child(6),#t-docs td:nth-child(6){display:none}
+#t-docs table{min-width:520px}
+td.ops{white-space:nowrap}}
 </style>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});}
@@ -194,7 +207,7 @@ async function gateGo(){
   if(await sha('iqc'+p)===LS.iqc_gate){enterApp();}else{$('gmsg').textContent='密码不对';}
 }
 $('gp1').addEventListener('keydown',e=>{if(e.key==='Enter')gateGo();});
-function enterApp(){$('gate').classList.add('hide');$('app').classList.remove('hide');$('who').textContent='个人专属';loadAll();}
+function enterApp(){$('gate').classList.add('hide');$('app').classList.remove('hide');$('who').textContent='个人专属';loadAll();switchTab(LS.iqc_tab||'docs');}
 function lockNow(){$('app').classList.add('hide');$('gate').classList.remove('hide');$('gp1').value='';}
 /* ---------- IndexedDB 缓存 ---------- */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('iqc-cloud',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
@@ -256,9 +269,12 @@ function loadDocs(){
   const rows=all.filter(d=>(!cat||d.cat===cat)&&(!q||(d.title+' '+d.partno+' '+(latest(d).notes||'')).toLowerCase().includes(q)));
   const counts={};all.forEach(d=>counts[d.cat]=(counts[d.cat]||0)+1);
   const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  $('dstats').innerHTML=`<div class="stat"><b>${all.length}</b><span>文档总数</span></div>`+top.map(([c,n])=>`<div class="stat"><b>${n}</b><span>${esc(c)}</span></div>`).join('');
-  $('docs').innerHTML=rows.map(d=>{const v=latest(d);return `<tr><td>${esc(d.title)}</td><td><span class="tag">${esc(d.cat)}</span></td><td>${esc(d.partno)||'<small>—</small>'}</td><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td class="ops"><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button><button class="ghost" onclick="vers('${esc(d.dkey)}')">历史</button><button class="ghost" onclick='newVer(${JSON.stringify(d.dkey)},${JSON.stringify(d.title)},${JSON.stringify(d.cat)},${JSON.stringify(d.partno)},${JSON.stringify(v.ver)})'>新版</button><button class="ghost danger" onclick="delVer('${esc(d.dkey)}',${v.id})">删除</button></td></tr>`;}).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>暂无文档，点击右上“上传文档”开始收录</div></td></tr>';
+  $('dstats').innerHTML=`<div class="stat ${!cat?'on':''}" onclick="setCat('')"><b>${all.length}</b><span>文档总数</span></div>`+top.map(([c,n])=>`<div class="stat ${cat===c?'on':''}" onclick="setCat('${esc(c)}')"><b>${n}</b><span>${esc(c)}</span></div>`).join('')+`<small class="stathint">点卡片筛选类别，再点“文档总数”看全部 · 当前显示 ${rows.length} / ${all.length} 份</small>`;
+  $('docs').innerHTML=rows.map(d=>{const v=latest(d);return `<tr><td><button class="tlink" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">${esc(d.title)}</button></td><td><span class="tag">${esc(d.cat)}</span></td><td>${d.partno?`<span class="plink" onclick="partLink('${esc(d.partno)}')">${esc(d.partno)}</span>`:'<small>—</small>'}</td><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td class="ops"><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button><button class="ghost" onclick="vers('${esc(d.dkey)}')">历史</button><button class="ghost" onclick='newVer(${JSON.stringify(d.dkey)},${JSON.stringify(d.title)},${JSON.stringify(d.cat)},${JSON.stringify(d.partno)},${JSON.stringify(v.ver)})'>新版</button><button class="ghost danger" onclick="delVer('${esc(d.dkey)}',${v.id})">删除</button></td></tr>`;}).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>该筛选下暂无文档，点“文档总数”看全部，或点右上“上传文档”收录</div></td></tr>';
 }
+function setCat(c){$('dcat').value=c;loadDocs();}
+function partLink(no){switchTab('parts');$('pq').value=no;$('pg').value='';loadParts();}
+function partDocs(no){switchTab('docs');$('dq').value=no;$('dcat').value='';loadDocs();}
 let viewURL=null;
 async function dl(path,fname){
   try{toast('正在加载 '+fname+' …');
@@ -336,7 +352,7 @@ function loadParts(){
   const all=DB.parts.rows;
   const rows=all.filter(r=>(!g||r.grp===g)&&(!q||(r.partno+' '+r.name+' '+r.model+' '+r.supplier+' '+r.grp).toLowerCase().includes(q)));
   $('pcount').textContent='共 '+all.length+' 条'+(rows.length<all.length?'，当前显示 '+rows.length+' 条':'');
-  $('parts').innerHTML=rows.slice(0,500).map(r=>`<tr><td><b>${esc(r.partno)}</b></td><td>${r.grp?`<span class="tag">${esc(r.grp)}</span>`:'<small>—</small>'}</td><td>${esc(r.name)||'<small>—</small>'}</td><td>${esc(r.model)}</td><td>${esc(r.supplier)}</td><td>${esc(r.note)||'<small>—</small>'}</td><td class="ops"><button class="ghost" onclick="openKeys('${esc(r.partno)}')">要点</button><button class="ghost danger" onclick="delPart('${esc(r.partno)}')">删除</button></td></tr>`).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>暂无料号，可新增或 CSV 导入</div></td></tr>';
+  $('parts').innerHTML=rows.slice(0,500).map(r=>`<tr><td><b>${esc(r.partno)}</b></td><td>${r.grp?`<span class="tag">${esc(r.grp)}</span>`:'<small>—</small>'}</td><td>${esc(r.name)||'<small>—</small>'}</td><td>${esc(r.model)}</td><td>${esc(r.supplier)}</td><td>${esc(r.note)||'<small>—</small>'}</td><td class="ops"><button class="ghost" onclick="openKeys('${esc(r.partno)}')">要点</button><button class="ghost" onclick="partDocs('${esc(r.partno)}')">文档</button><button class="ghost danger" onclick="delPart('${esc(r.partno)}')">删除</button></td></tr>`).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>暂无料号，可新增或 CSV 导入</div></td></tr>';
 }
 function openPart(){modal(`<h3>新增料号</h3><label>料号</label><input id="p_no"><label>组别</label><input id="p_grp" placeholder="结构组 / 塑件组 / 电器组 / 铁件组…"><label>名称</label><input id="p_name"><label>车型</label><input id="p_model"><label>供应商</label><input id="p_sup"><label>备注</label><input id="p_note"><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doPart()">保存到云仓</button></div>`);}
 async function doPart(){
@@ -454,12 +470,13 @@ function saveSet(){CFG.owner=$('s_owner').value.trim();CFG.repo=$('s_repo').valu
 async function testSet(){saveSet();try{const r=await gh(repoBase());if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();$('s_msg').textContent='';toast('连接成功：'+j.full_name+(j.private?'（私有✓）':'（公开⚠建议改私有）'));syncNow();}catch(e){$('s_msg').textContent='连接失败：'+e.message;}}
 function exportJson(){const blob=new Blob([JSON.stringify({exported:new Date().toISOString(),manifest:DB.manifest,parts:DB.parts,issues:DB.issues,ledger:DB.ledger,plan:DB.plan,keypoints:DB.keypoints},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='IQC云仓备份_'+new Date().toISOString().slice(0,10)+'.json';a.click();}
 /* ---------- 导航 ---------- */
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
-  LS.iqc_tab=b.dataset.t;
-  document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-  ['docs','parts','issues','ledger','score','plan','set'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
-  ({docs:loadDocs,parts:loadParts,issues:loadIssues,ledger:loadLedger,score:loadScore,plan:loadPlan,set:renderAll})[b.dataset.t]();
-});
+function switchTab(t){
+  LS.iqc_tab=t;
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  ['docs','parts','issues','ledger','score','plan','set'].forEach(k=>$('t-'+k).classList.toggle('hide',k!==t));
+  ({docs:loadDocs,parts:loadParts,issues:loadIssues,ledger:loadLedger,score:loadScore,plan:loadPlan,set:renderAll})[t]();
+}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>switchTab(b.dataset.t));
 let deb=0;
 $('dq').addEventListener('input',()=>{clearTimeout(deb);deb=setTimeout(loadDocs,200);});
 $('dcat').addEventListener('change',loadDocs);
