@@ -39,7 +39,8 @@ jobs:
           print('keystore stored:', urllib.request.urlopen(req).status)
           PY
           fi
-          base64 -d ks.b64 > signing.keystore
+          # stored object is the raw keystore bytes (contents API decodes once)
+          if [ ! -f signing.keystore ]; then cp ks.b64 signing.keystore; fi
           echo "KS_PATH=$PWD/signing.keystore" >> $GITHUB_ENV
           echo "KS_PASS=iqc2026" >> $GITHUB_ENV
 
