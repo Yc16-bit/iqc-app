@@ -26,18 +26,18 @@ jobs:
               -dname 'CN=IQC Personal, OU=IQC, O=Yc16, C=CN'
             base64 -w0 signing.keystore > ks.b64
             python3 - <<'PY'
-            import base64, json, os, urllib.request
-            body = {'message': 'android signing keystore (stable)',
-                    'content': open('ks.b64').read().strip(),
-                    'branch': 'main'}
-            req = urllib.request.Request(
-                'https://api.github.com/repos/Yc16-bit/iqc-data/contents/signing/keystore.b64',
-                data=json.dumps(body).encode(), method='PUT',
-                headers={'Authorization': 'Bearer ' + os.environ['DATA_TOKEN'],
-                         'Accept': 'application/vnd.github+json',
-                         'User-Agent': 'iqc-apk', 'Content-Type': 'application/json'})
-            print('keystore stored:', urllib.request.urlopen(req).status)
-            PY
+          import base64, json, os, urllib.request
+          body = {'message': 'android signing keystore (stable)',
+                  'content': open('ks.b64').read().strip(),
+                  'branch': 'main'}
+          req = urllib.request.Request(
+              'https://api.github.com/repos/Yc16-bit/iqc-data/contents/signing/keystore.b64',
+              data=json.dumps(body).encode(), method='PUT',
+              headers={'Authorization': 'Bearer ' + os.environ['DATA_TOKEN'],
+                       'Accept': 'application/vnd.github+json',
+                       'User-Agent': 'iqc-apk', 'Content-Type': 'application/json'})
+          print('keystore stored:', urllib.request.urlopen(req).status)
+          PY
           fi
           base64 -d ks.b64 > signing.keystore
           echo "KS_PATH=$PWD/signing.keystore" >> $GITHUB_ENV
