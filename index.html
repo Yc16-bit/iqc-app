@@ -50,6 +50,10 @@ tbody tr:hover{background:#f0f6ff}
 .tag.st-待处理{background:#fef3c7;color:var(--warn)}
 .tag.st-处理中{background:#dbeafe;color:var(--info)}
 .tag.st-已关闭{background:#dcfce7;color:var(--ok)}
+.tag.v-合格{background:#dcfce7;color:var(--ok)}
+.tag.v-退货{background:#fee2e2;color:var(--bad)}
+.tag.v-让步{background:#fef3c7;color:var(--warn)}
+.due-soon{color:var(--bad);font-weight:700}
 .empty{padding:48px 0;text-align:center;color:var(--mut)}
 .empty div{font-size:34px;margin-bottom:8px;opacity:.5}
 .card{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:22px;box-shadow:var(--sh)}
@@ -101,6 +105,9 @@ function doInstall(){if(deferredInstall){deferredInstall.prompt();deferredInstal
   <button data-t="docs" class="on">质量文档库</button>
   <button data-t="parts">料号查询</button>
   <button data-t="issues">来料异常</button>
+  <button data-t="ledger">来料台账</button>
+  <button data-t="score">供应商记分</button>
+  <button data-t="plan">周期计划</button>
   <button data-t="set">云设置</button>
 </nav>
 <main>
@@ -128,6 +135,18 @@ function doInstall(){if(deferredInstall){deferredInstall.prompt();deferredInstal
   <section id="t-issues" class="hide">
     <div class="bar"><button class="pri" onclick="openIssue()">＋ 登记异常</button><small>状态流转：待处理 → 处理中 → 已关闭</small></div>
     <div class="tablewrap"><table><thead><tr><th>时间</th><th>料号</th><th>描述</th><th>状态</th><th>负责人</th><th>操作</th></tr></thead><tbody id="issues"></tbody></table></div>
+  </section>
+  <section id="t-ledger" class="hide">
+    <div class="bar"><button class="pri" onclick="openLedger()">＋ 登记来料</button><button onclick="openLedgerImport()">CSV 导入</button><small id="lcount"></small><small>判定非合格可自动挂异常</small></div>
+    <div class="tablewrap"><table><thead><tr><th>日期</th><th>料号</th><th>批量</th><th>抽样</th><th>判定</th><th>处置</th><th>检验员</th><th>操作</th></tr></thead><tbody id="ledger"></tbody></table></div>
+  </section>
+  <section id="t-score" class="hide">
+    <div class="bar"><small>按供应商自动聚合台账与异常，无需手工统计</small></div>
+    <div class="tablewrap"><table><thead><tr><th>供应商</th><th>批次</th><th>合格率</th><th>退货</th><th>让步</th><th>异常数</th></tr></thead><tbody id="score"></tbody></table></div>
+  </section>
+  <section id="t-plan" class="hide">
+    <div class="bar"><button class="pri" onclick="openPlan()">＋ 新增计划/到期</button><button onclick="openPlanImport()">CSV 导入</button><small>逾期红字 · 30天内临近提醒</small></div>
+    <div class="tablewrap"><table><thead><tr><th>类型</th><th>对象</th><th>名称</th><th>到期日</th><th>状态</th><th>操作</th></tr></thead><tbody id="plan"></tbody></table></div>
   </section>
   <section id="t-set" class="hide">
     <div class="card" style="max-width:640px">
@@ -159,7 +178,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=t=>new Date(t*1000).toLocaleString('zh-CN',{hour12:false});
 let CFG={owner:LS.gh_owner||'',repo:LS.gh_repo||'iqc-data',token:LS.gh_token||''};
-let DB={manifest:{docs:[]},parts:{rows:[]},issues:{rows:[]}};
+let DB={manifest:{docs:[]},parts:{rows:[]},issues:{rows:[]},ledger:{rows:[]},plan:{rows:[]},keypoints:{map:{}}};
 let OFFLINE=false,USER='me',toastTimer=0,pickFile=null;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2400);}
 function modal(html){$('modal').innerHTML=html;$('mask').classList.remove('hide');}
@@ -216,6 +235,8 @@ async function loadAll(){
   try{
     const m=await rawText('manifest.json'),p=await rawText('parts.json'),i=await rawText('issues.json');
     DB.manifest=m?JSON.parse(m):{docs:[]};DB.parts=p?JSON.parse(p):{rows:[]};DB.issues=i?JSON.parse(i):{rows:[]};
+    const lg=await rawText('ledger.json'),pl=await rawText('plan.json'),kp=await rawText('keypoints.json');
+    DB.ledger=lg?JSON.parse(lg):{rows:[]};DB.plan=pl?JSON.parse(pl):{rows:[]};DB.keypoints=kp?JSON.parse(kp):{map:{}};
     OFFLINE=false;LS.gh_sync=Date.now();await cacheSet('db',DB);
   }catch(e){OFFLINE=true;const c=await cacheGet('db');if(c)DB=c;toast('云仓读取失败，使用缓存：'+e.message);}
   $('offbanner').classList.toggle('hide',!OFFLINE);
@@ -223,7 +244,7 @@ async function loadAll(){
   renderAll();
 }
 function syncNow(){loadAll().then(()=>toast(OFFLINE?'仍离线':'已同步 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})));}
-function renderAll(){loadDocs();loadParts();loadIssues();$('s_sync').textContent=LS.gh_sync?fmt(LS.gh_sync/1000):'—';$('s_owner').value=CFG.owner;$('s_repo').value=CFG.repo;$('s_token').value=CFG.token;}
+function renderAll(){loadDocs();loadParts();loadIssues();loadLedger();loadScore();loadPlan();$('s_sync').textContent=LS.gh_sync?fmt(LS.gh_sync/1000):'—';$('s_owner').value=CFG.owner;$('s_repo').value=CFG.repo;$('s_token').value=CFG.token;}
 /* ---------- 文档 ---------- */
 function latest(d){return d.versions[d.versions.length-1];}
 function loadDocs(){
@@ -300,7 +321,7 @@ function loadParts(){
   const all=DB.parts.rows;
   const rows=all.filter(r=>(!g||r.grp===g)&&(!q||(r.partno+' '+r.name+' '+r.model+' '+r.supplier+' '+r.grp).toLowerCase().includes(q)));
   $('pcount').textContent='共 '+all.length+' 条'+(rows.length<all.length?'，当前显示 '+rows.length+' 条':'');
-  $('parts').innerHTML=rows.slice(0,500).map(r=>`<tr><td><b>${esc(r.partno)}</b></td><td>${r.grp?`<span class="tag">${esc(r.grp)}</span>`:'<small>—</small>'}</td><td>${esc(r.name)||'<small>—</small>'}</td><td>${esc(r.model)}</td><td>${esc(r.supplier)}</td><td>${esc(r.note)||'<small>—</small>'}</td><td class="ops"><button class="ghost danger" onclick="delPart('${esc(r.partno)}')">删除</button></td></tr>`).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>暂无料号，可新增或 CSV 导入</div></td></tr>';
+  $('parts').innerHTML=rows.slice(0,500).map(r=>`<tr><td><b>${esc(r.partno)}</b></td><td>${r.grp?`<span class="tag">${esc(r.grp)}</span>`:'<small>—</small>'}</td><td>${esc(r.name)||'<small>—</small>'}</td><td>${esc(r.model)}</td><td>${esc(r.supplier)}</td><td>${esc(r.note)||'<small>—</small>'}</td><td class="ops"><button class="ghost" onclick="openKeys('${esc(r.partno)}')">要点</button><button class="ghost danger" onclick="delPart('${esc(r.partno)}')">删除</button></td></tr>`).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>暂无料号，可新增或 CSV 导入</div></td></tr>';
 }
 function openPart(){modal(`<h3>新增料号</h3><label>料号</label><input id="p_no"><label>组别</label><input id="p_grp" placeholder="结构组 / 塑件组 / 电器组 / 铁件组…"><label>名称</label><input id="p_name"><label>车型</label><input id="p_model"><label>供应商</label><input id="p_sup"><label>备注</label><input id="p_note"><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doPart()">保存到云仓</button></div>`);}
 async function doPart(){
@@ -336,16 +357,93 @@ async function doIssue(id){
   else{DB.issues.rows.push({id:Date.now(),ts:Math.floor(Date.now()/1000),partno:$('s_part').value,descr:$('s_desc').value,status:$('s_st').value,owner:$('s_ow').value});}
   try{await putJson('issues.json',DB.issues,'issue update');await cacheSet('db',DB);closeModal();toast('已保存');loadIssues();}catch(e){$('m_msg').textContent=e.message;}
 }
+/* ---------- 来料台账 ---------- */
+function supOf(no){const p=DB.parts.rows.find(r=>r.partno===no);return p?p.supplier:'';}
+function nameOf(no){const p=DB.parts.rows.find(r=>r.partno===no);return p?p.name:'';}
+function loadLedger(){
+  const rows=DB.ledger.rows.slice().reverse();
+  $('lcount').textContent='共 '+DB.ledger.rows.length+' 批';
+  $('ledger').innerHTML=rows.map(r=>`<tr><td><small>${esc(r.d)}</small></td><td><b>${esc(r.partno)}</b><br><small>${esc(nameOf(r.partno))}</small></td><td>${esc(r.qty)}</td><td><small>${esc(r.plan)}${r.n?' / n='+esc(r.n):''}</small></td><td><span class="tag v-${esc(r.verdict)}">${esc(r.verdict)}</span></td><td><small>${esc(r.disp)}</small></td><td>${esc(r.inspector)}</td><td class="ops"><button class="ghost" onclick='openLedger(${r.id})'>更新</button><button class="ghost danger" onclick="delLedger(${r.id})">删除</button></td></tr>`).join('')||'<tr><td colspan="8"><div class="empty"><div>▦</div>暂无来料批次，点击“登记来料”开始</div></td></tr>';
+}
+function openLedger(id){
+  const r=id?DB.ledger.rows.find(x=>x.id===id):null;
+  modal(`<h3>${r?'更新来料批次':'登记来料批次'}</h3>
+  <label>到货日期</label><input id="L_d" type="date" value="${r?esc(r.d):new Date().toISOString().slice(0,10)}">
+  <label>料号</label><input id="L_no" value="${r?esc(r.partno):''}" oninput="this.nextElementSibling.textContent=nameOf(this.value.trim())"><small></small>
+  <label>批量</label><input id="L_qty" type="number" value="${r?esc(r.qty):''}">
+  <label>抽样方案</label><input id="L_plan" placeholder="GB/T 2828.1 正常一次 AQL1.0" value="${r?esc(r.plan):'GB/T 2828.1 正常一次 AQL1.0'}">
+  <label>样本数 n</label><input id="L_n" type="number" value="${r?esc(r.n):''}">
+  <label>检验结果摘要</label><textarea id="L_res" rows="2">${r?esc(r.result):''}</textarea>
+  <label>判定</label><select id="L_v">${['合格','退货','让步'].map(v=>`<option ${r&&r.verdict===v?'selected':''}>${v}</option>`).join('')}</select>
+  <label>处置</label><input id="L_disp" value="${r?esc(r.disp):''}" placeholder="入库 / 退供应商 / 让步接收单号…">
+  <label>检验员</label><input id="L_ins" value="${r?esc(r.inspector):USER}">
+  ${r?'':'<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="L_issue" checked style="width:auto">判定非合格时同时登记来料异常</label>'}
+  <div class="msg" id="m_msg"></div>
+  <div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doLedger(${id||0})">保存到云仓</button></div>`);
+}
+async function doLedger(id){
+  const no=$('L_no').value.trim();if(!no){$('m_msg').textContent='料号必填';return;}
+  const v=$('L_v').value;
+  const row={id:id||Date.now(),d:$('L_d').value,partno:no,qty:$('L_qty').value,plan:$('L_plan').value,n:$('L_n').value,result:$('L_res').value,verdict:v,disp:$('L_disp').value,inspector:$('L_ins').value};
+  if(id){const i=DB.ledger.rows.findIndex(x=>x.id===id);DB.ledger.rows[i]=row;}else DB.ledger.rows.push(row);
+  try{
+    const files=[{path:'ledger.json',content:b64str(JSON.stringify(DB.ledger))}];
+    if(!id&&v!=='合格'&&$('L_issue')&&$('L_issue').checked){DB.issues.rows.push({id:Date.now()+1,ts:Math.floor(Date.now()/1000),partno:no,descr:'来料判定'+v+'：'+row.result,status:'待处理',owner:row.inspector});files.push({path:'issues.json',content:b64str(JSON.stringify(DB.issues))});}
+    await commitFiles(files,'ledger: '+no+' '+v);
+    await cacheSet('db',DB);closeModal();toast('已保存');loadLedger();loadScore();loadIssues();
+  }catch(e){$('m_msg').textContent=e.message;}
+}
+async function delLedger(id){if(!confirm('删除该批次？'))return;DB.ledger.rows=DB.ledger.rows.filter(x=>x.id!==id);try{await putJson('ledger.json',DB.ledger,'ledger del');await cacheSet('db',DB);toast('已删除');loadLedger();loadScore();}catch(e){toast(e.message);}}
+function openLedgerImport(){modal(`<h3>台账 CSV 导入</h3><p><small>每行：日期,料号,批量,抽样方案,样本数,结果,判定,处置,检验员</small></p><textarea id="i_csv" rows="7" style="width:100%"></textarea><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doLedgerImport()">导入</button></div>`);}
+async function doLedgerImport(){const ls=$('i_csv').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let n=0;for(const l of ls){const c=l.split(',').map(x=>x.trim());if(c[0]==='日期'||!c[1])continue;DB.ledger.rows.push({id:Date.now()+n,d:c[0],partno:c[1],qty:c[2]||'',plan:c[3]||'',n:c[4]||'',result:c[5]||'',verdict:c[6]||'合格',disp:c[7]||'',inspector:c[8]||USER});n++;}
+ if(!n){$('m_msg').textContent='无有效行';return;}
+ try{await putJson('ledger.json',DB.ledger,'ledger import '+n);await cacheSet('db',DB);closeModal();toast('导入 '+n+' 批');loadLedger();loadScore();}catch(e){$('m_msg').textContent=e.message;}}
+/* ---------- 供应商记分 ---------- */
+function loadScore(){
+  const agg={};
+  for(const r of DB.ledger.rows){const s=supOf(r.partno)||'（未标注）';const a=agg[s]||(agg[s]={b:0,ok:0,ret:0,con:0});a.b++;if(r.verdict==='合格')a.ok++;else if(r.verdict==='退货')a.ret++;else a.con++;}
+  const iss={};for(const i of DB.issues.rows){const s=supOf(i.partno)||'（未标注）';iss[s]=(iss[s]||0)+1;}
+  const rows=Object.keys(agg).sort((a,b)=>agg[b].b-agg[a].b);
+  $('score').innerHTML=rows.map(s=>{const a=agg[s];const rate=a.b?Math.round(a.ok*1000/a.b)/10:0;return `<tr><td><b>${esc(s)}</b></td><td>${a.b}</td><td><span class="tag ${rate>=98?'st-已关闭':rate>=95?'st-处理中':'st-待处理'}">${rate}%</span></td><td>${a.ret}</td><td>${a.con}</td><td>${iss[s]||0}</td></tr>`;}).join('')||'<tr><td colspan="6"><div class="empty"><div>▦</div>暂无台账数据，登记来料后自动聚合</div></td></tr>';
+}
+/* ---------- 周期计划 ---------- */
+function loadPlan(){
+  const today=new Date().toISOString().slice(0,10);
+  const soon=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+  const rows=DB.plan.rows.slice().sort((a,b)=>(a.due||'9999')<(b.due||'9999')?-1:1);
+  $('plan').innerHTML=rows.map(r=>{const overdue=r.status!=='已完成'&&r.due&&r.due<today;const near=r.status!=='已完成'&&r.due&&r.due>=today&&r.due<=soon;
+   return `<tr><td><span class="tag">${esc(r.kind)}</span></td><td>${esc(r.ref)}</td><td>${esc(r.name)}</td><td class="${overdue?'due-soon':''}">${esc(r.due)}${overdue?' 已逾期':near?' 临近':''}</td><td><span class="tag ${r.status==='已完成'?'st-已关闭':'st-待处理'}">${esc(r.status)}</span></td><td class="ops">${r.status!=='已完成'?`<button class="ghost" onclick="donePlan(${r.id})">完成</button>`:''}<button class="ghost danger" onclick="delPlan(${r.id})">删除</button></td></tr>`;}).join('')||'<tr><td colspan="6"><div class="empty"><div>▦</div>暂无计划，可新增或导入2027周期试验计划</div></td></tr>';
+}
+function openPlan(){modal(`<h3>新增周期试验 / 到期项</h3><label>类型</label><select id="P_k"><option>周期试验</option><option>证书到期</option><option>报告有效期</option></select><label>对象（料号或供应商）</label><input id="P_ref"><label>名称</label><input id="P_name" placeholder="中性盐雾NSS / IATF16949 / RoHS报告…"><label>到期日</label><input id="P_due" type="date"><label>备注</label><input id="P_note"><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doPlan()">保存到云仓</button></div>`);}
+async function doPlan(){const ref=$('P_ref').value.trim(),name=$('P_name').value.trim();if(!ref||!name){$('m_msg').textContent='对象与名称必填';return;}
+ DB.plan.rows.push({id:Date.now(),kind:$('P_k').value,ref,name,due:$('P_due').value,status:'待完成',notes:$('P_note').value});
+ try{await putJson('plan.json',DB.plan,'plan +'+name);await cacheSet('db',DB);closeModal();toast('已保存');loadPlan();}catch(e){$('m_msg').textContent=e.message;}}
+async function donePlan(id){const r=DB.plan.rows.find(x=>x.id===id);if(r){r.status='已完成';r.done_ts=Math.floor(Date.now()/1000);}try{await putJson('plan.json',DB.plan,'plan done');await cacheSet('db',DB);toast('已完成');loadPlan();}catch(e){toast(e.message);}}
+async function delPlan(id){if(!confirm('删除该计划项？'))return;DB.plan.rows=DB.plan.rows.filter(x=>x.id!==id);try{await putJson('plan.json',DB.plan,'plan del');await cacheSet('db',DB);toast('已删除');loadPlan();}catch(e){toast(e.message);}}
+function openPlanImport(){modal(`<h3>计划 CSV 导入</h3><p><small>每行：类型,对象,名称,到期日,备注（可粘贴2027周期试验计划/待检验清单）</small></p><textarea id="i_csv" rows="7" style="width:100%"></textarea><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doPlanImport()">导入</button></div>`);}
+async function doPlanImport(){const ls=$('i_csv').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let n=0;for(const l of ls){const c=l.split(',').map(x=>x.trim());if(c[0]==='类型'||!c[2])continue;DB.plan.rows.push({id:Date.now()+n,kind:c[0]||'周期试验',ref:c[1]||'',name:c[2],due:c[3]||'',status:'待完成',notes:c[4]||''});n++;}
+ if(!n){$('m_msg').textContent='无有效行';return;}
+ try{await putJson('plan.json',DB.plan,'plan import '+n);await cacheSet('db',DB);closeModal();toast('导入 '+n+' 项');loadPlan();}catch(e){$('m_msg').textContent=e.message;}}
+/* ---------- 检验要点 ---------- */
+function openKeys(no){
+  const rel=DB.manifest.docs.filter(d=>d.partno===no);
+  const cur=DB.keypoints.map[no]||'';
+  modal(`<h3>检验要点 · ${esc(no)}</h3><p><small>${esc(nameOf(no))} · ${esc(supOf(no))}</small></p>
+  <label>关联文档（点击查看）</label>${rel.length?rel.map(d=>`<div style="margin:4px 0"><button class="ghost" onclick="dl('${esc(latest(d).path)}','${esc(latest(d).fname)}')">${esc(d.title)}（${esc(latest(d).ver)}）</button></div>`).join(''):'<small>暂无关联文档，可在文档库上传时填料号</small>'}
+  <label>关键检验项目 / 抽样 / 测试条件</label><textarea id="K_items" rows="6" placeholder="如：外观按SIP-xxx AQL1.0；尺寸关键项…；盐雾NSS 48h 判定…">${esc(cur)}</textarea>
+  <div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doKeys('${esc(no)}')">保存到云仓</button></div>`);
+}
+async function doKeys(no){DB.keypoints.map[no]=$('K_items').value;try{await putJson('keypoints.json',DB.keypoints,'keys '+no);await cacheSet('db',DB);closeModal();toast('已保存');}catch(e){$('m_msg').textContent=e.message;}}
 /* ---------- 设置 ---------- */
 function saveSet(){CFG.owner=$('s_owner').value.trim();CFG.repo=$('s_repo').value.trim()||'iqc-data';CFG.token=$('s_token').value.trim();LS.gh_owner=CFG.owner;LS.gh_repo=CFG.repo;LS.gh_token=CFG.token;toast('已保存');}
 async function testSet(){saveSet();try{const r=await gh(repoBase());if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();$('s_msg').textContent='';toast('连接成功：'+j.full_name+(j.private?'（私有✓）':'（公开⚠建议改私有）'));syncNow();}catch(e){$('s_msg').textContent='连接失败：'+e.message;}}
-function exportJson(){const blob=new Blob([JSON.stringify({exported:new Date().toISOString(),manifest:DB.manifest,parts:DB.parts,issues:DB.issues},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='IQC云仓备份_'+new Date().toISOString().slice(0,10)+'.json';a.click();}
+function exportJson(){const blob=new Blob([JSON.stringify({exported:new Date().toISOString(),manifest:DB.manifest,parts:DB.parts,issues:DB.issues,ledger:DB.ledger,plan:DB.plan,keypoints:DB.keypoints},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='IQC云仓备份_'+new Date().toISOString().slice(0,10)+'.json';a.click();}
 /* ---------- 导航 ---------- */
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
   LS.iqc_tab=b.dataset.t;
   document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-  ['docs','parts','issues','set'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
-  ({docs:loadDocs,parts:loadParts,issues:loadIssues,set:renderAll})[b.dataset.t]();
+  ['docs','parts','issues','ledger','score','plan','set'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
+  ({docs:loadDocs,parts:loadParts,issues:loadIssues,ledger:loadLedger,score:loadScore,plan:loadPlan,set:renderAll})[b.dataset.t]();
 });
 let deb=0;
 $('dq').addEventListener('input',()=>{clearTimeout(deb);deb=setTimeout(loadDocs,200);});
