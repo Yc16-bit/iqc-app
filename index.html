@@ -60,6 +60,13 @@ tbody tr:hover{background:#f0f6ff}
 .tag.v-合格{background:#dcfce7;color:var(--ok)}
 .tag.v-退货{background:#fee2e2;color:var(--bad)}
 .tag.v-让步{background:#fef3c7;color:var(--warn)}
+.tag.g-结构组{background:#e0e7ff;color:#3730a3}
+.tag.g-塑件组{background:#dcfce7;color:#15803d}
+.tag.g-电器组{background:#fef3c7;color:#b45309}
+.tag.g-铁件组{background:#e2e8f0;color:#475569}
+.tag.g-U系列{background:#f3e8ff;color:#7e22ce}
+.tag.g-自平衡{background:#cffafe;color:#0e7490}
+.kv{background:#f8fafc;border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-wrap;max-height:150px;overflow:auto}
 .due-soon{color:var(--bad);font-weight:700}
 .empty{padding:48px 0;text-align:center;color:var(--mut)}
 .empty div{font-size:34px;margin-bottom:8px;opacity:.5}
@@ -91,6 +98,8 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 26px}
 #t-docs th:nth-child(5),#t-docs td:nth-child(5){display:none}
 #t-docs th:nth-child(6),#t-docs td:nth-child(6){display:none}
 #t-docs table{min-width:520px}
+#t-parts th:nth-child(6),#t-parts td:nth-child(6){display:none}
+#t-parts table{min-width:560px}
 td.ops{white-space:nowrap}}
 </style>
 <script>
@@ -134,6 +143,7 @@ function doInstall(){if(deferredInstall){deferredInstall.prompt();deferredInstal
     <div class="tablewrap"><table><thead><tr><th>标题</th><th>类别</th><th>料号</th><th>版本</th><th>上传人</th><th>时间</th><th>操作</th></tr></thead><tbody id="docs"></tbody></table></div>
   </section>
   <section id="t-parts" class="hide">
+    <div class="stats" id="pstats"></div>
     <div class="bar">
       <input type="search" id="pq" placeholder="搜索料号 / 名称 / 车型 / 供应商 / 组别，输入即查">
       <select id="pg" style="width:auto">
@@ -348,11 +358,34 @@ async function delVer(key,id){
 }
 /* ---------- 料号 ---------- */
 function loadParts(){
-  const q=($('pq').value||'').toLowerCase(),g=$('pg').value;
+  const q=($('pq').value||'').toLowerCase();
   const all=DB.parts.rows;
+  const pgs=$('pg'),curg=pgs.value;
+  const gset=[...new Set(['结构组','塑件组','电器组','铁件组','U系列','自平衡','/',...all.map(r=>r.grp).filter(Boolean)])];
+  pgs.innerHTML='<option value="">全部组别</option>'+gset.map(x=>`<option value="${esc(x)}" ${x===curg?'selected':''}>${esc(x==='/'?'/（未标注）':x)}</option>`).join('');
+  const g=pgs.value;
   const rows=all.filter(r=>(!g||r.grp===g)&&(!q||(r.partno+' '+r.name+' '+r.model+' '+r.supplier+' '+r.grp).toLowerCase().includes(q)));
+  const dmap={};DB.manifest.docs.forEach(d=>{if(d.partno)dmap[d.partno]=(dmap[d.partno]||0)+1;});
+  const counts={};all.forEach(r=>{const k=r.grp||'/';counts[k]=(counts[k]||0)+1;});
+  const order=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  $('pstats').innerHTML=`<div class="stat ${!g?'on':''}" onclick="setPg('')"><b>${all.length}</b><span>料号总数</span></div>`+order.map(([k,n])=>`<div class="stat ${g===k?'on':''}" onclick="setPg('${esc(k)}')"><b>${n}</b><span>${esc(k==='/'?'未标注组别':k)}</span></div>`).join('')+`<small class="stathint">点卡片按组别筛选 · 点料号看详情 · 当前显示 ${rows.length} / ${all.length} 条</small>`;
   $('pcount').textContent='共 '+all.length+' 条'+(rows.length<all.length?'，当前显示 '+rows.length+' 条':'');
-  $('parts').innerHTML=rows.slice(0,500).map(r=>`<tr><td><b>${esc(r.partno)}</b></td><td>${r.grp?`<span class="tag">${esc(r.grp)}</span>`:'<small>—</small>'}</td><td>${esc(r.name)||'<small>—</small>'}</td><td>${esc(r.model)}</td><td>${esc(r.supplier)}</td><td>${esc(r.note)||'<small>—</small>'}</td><td class="ops"><button class="ghost" onclick="openKeys('${esc(r.partno)}')">要点</button><button class="ghost" onclick="partDocs('${esc(r.partno)}')">文档</button><button class="ghost danger" onclick="delPart('${esc(r.partno)}')">删除</button></td></tr>`).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>暂无料号，可新增或 CSV 导入</div></td></tr>';
+  $('parts').innerHTML=rows.slice(0,500).map(r=>`<tr><td><button class="tlink" onclick="openPartView('${esc(r.partno)}')">${esc(r.partno)}</button></td><td>${r.grp?`<span class="tag g-${esc(r.grp)}">${esc(r.grp)}</span>`:'<small>—</small>'}</td><td>${esc(r.name)||'<small>—</small>'}${dmap[r.partno]?`<br><small>▦ ${dmap[r.partno]} 份文档</small>`:''}</td><td>${esc(r.model)}</td><td>${esc(r.supplier)}</td><td>${esc(r.note)||'<small>—</small>'}</td><td class="ops"><button class="ghost" onclick="openKeys('${esc(r.partno)}')">要点</button><button class="ghost" onclick="partDocs('${esc(r.partno)}')">文档</button><button class="ghost danger" onclick="delPart('${esc(r.partno)}')">删除</button></td></tr>`).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>该筛选下暂无料号，点“料号总数”看全部，或新增 / CSV 导入</div></td></tr>';
+}
+function setPg(g){$('pg').value=g;loadParts();}
+function openPartView(no){
+  const r=DB.parts.rows.find(x=>x.partno===no);if(!r)return;
+  const rel=DB.manifest.docs.filter(d=>d.partno===no);
+  const iss=DB.issues.rows.filter(x=>x.partno===no).slice(-3).reverse();
+  const lgs=DB.ledger.rows.filter(x=>x.partno===no).slice(-3).reverse();
+  const cur=DB.keypoints.map[no]||'';
+  modal(`<h3>${esc(no)}</h3>
+  <p><small>${esc(r.name||'')} ${r.grp?`· <span class="tag g-${esc(r.grp)}">${esc(r.grp)}</span>`:''}</small><br><small>车型：${esc(r.model)||'—'} · 供应商：${esc(r.supplier)||'—'}</small>${r.note?`<br><small>备注：${esc(r.note)}</small>`:''}</p>
+  <label>关联文档（${rel.length}）</label>${rel.length?rel.map(d=>`<div style="margin:4px 0"><button class="ghost" onclick="dl('${esc(latest(d).path)}','${esc(latest(d).fname)}')">${esc(d.title)}（${esc(latest(d).ver)}）</button></div>`).join(''):'<small>暂无，可在文档库上传时填该料号</small>'}
+  <label>检验要点</label><div class="kv">${cur?esc(cur):'未填写，点下方“编辑要点”补充'}</div>
+  ${iss.length?`<label>最近异常</label>`+iss.map(i=>`<div><small>${fmt(i.ts)} · <span class="tag st-${esc(i.status)}">${esc(i.status)}</span> ${esc(i.descr)}</small></div>`).join(''):''}
+  ${lgs.length?`<label>最近来料</label>`+lgs.map(l=>`<div><small>${esc(l.d)} · 批量 ${esc(l.qty)} · <span class="tag v-${esc(l.verdict)}">${esc(l.verdict)}</span></small></div>`).join(''):''}
+  <div class="act"><button onclick="closeModal()">关闭</button><button class="ghost" onclick="openKeys('${esc(no)}')">编辑要点</button><button class="pri" onclick="closeModal();partDocs('${esc(no)}')">全部文档</button></div>`);
 }
 function openPart(){modal(`<h3>新增料号</h3><label>料号</label><input id="p_no"><label>组别</label><input id="p_grp" placeholder="结构组 / 塑件组 / 电器组 / 铁件组…"><label>名称</label><input id="p_name"><label>车型</label><input id="p_model"><label>供应商</label><input id="p_sup"><label>备注</label><input id="p_note"><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doPart()">保存到云仓</button></div>`);}
 async function doPart(){
