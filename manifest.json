@@ -1,0 +1,16 @@
+{
+  "name": "IQC 质量平台 · 个人云版",
+  "short_name": "IQC质量",
+  "description": "个人来料质量资料库：料号即输即查 · 文档版本链 · 来料异常闭环 · GitHub私有云仓",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d2438",
+  "theme_color": "#1f4e79",
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
