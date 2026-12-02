@@ -272,17 +272,18 @@ function syncNow(){loadAll().then(()=>toast(OFFLINE?'仍离线':'已同步 '+new
 function renderAll(){loadDocs();loadParts();loadIssues();loadLedger();loadScore();loadPlan();$('s_sync').textContent=LS.gh_sync?fmt(LS.gh_sync/1000):'—';$('s_owner').value=CFG.owner;$('s_repo').value=CFG.repo;$('s_token').value=CFG.token;}
 /* ---------- 文档 ---------- */
 function latest(d){return d.versions[d.versions.length-1];}
+function docParts(d){return d.partnos&&d.partnos.length?d.partnos:(d.partno?[d.partno]:[]);}
 const BASE_CATS=['SIP','检验报告','标准规范','检验记录','质量分析','认证合规','图纸','规格书','国家标准','整改报告','不良分析','五原则分析','其他'];
 function allCats(){const s=new Set(BASE_CATS);DB.manifest.docs.forEach(d=>s.add(d.cat));return [...s];}
 function loadDocs(){
   const sel=$('dcat');const cur=sel.value;sel.innerHTML='<option value="">全部类别</option>'+allCats().map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
   const q=($('dq').value||'').toLowerCase(),cat=$('dcat').value;
   const all=DB.manifest.docs;
-  const rows=all.filter(d=>(!cat||d.cat===cat)&&(!q||(d.title+' '+d.partno+' '+(latest(d).notes||'')).toLowerCase().includes(q)));
+  const rows=all.filter(d=>(!cat||d.cat===cat)&&(!q||(d.title+' '+docParts(d).join(' ')+' '+(latest(d).notes||'')).toLowerCase().includes(q)));
   const counts={};all.forEach(d=>counts[d.cat]=(counts[d.cat]||0)+1);
   const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5);
   $('dstats').innerHTML=`<div class="stat ${!cat?'on':''}" onclick="setCat('')"><b>${all.length}</b><span>文档总数</span></div>`+top.map(([c,n])=>`<div class="stat ${cat===c?'on':''}" onclick="setCat('${esc(c)}')"><b>${n}</b><span>${esc(c)}</span></div>`).join('')+`<small class="stathint">点卡片筛选类别，再点“文档总数”看全部 · 当前显示 ${rows.length} / ${all.length} 份</small>`;
-  $('docs').innerHTML=rows.map(d=>{const v=latest(d);return `<tr><td><button class="tlink" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">${esc(d.title)}</button></td><td><span class="tag">${esc(d.cat)}</span></td><td>${d.partno?`<span class="plink" onclick="partLink('${esc(d.partno)}')">${esc(d.partno)}</span>`:'<small>—</small>'}</td><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td class="ops"><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button><button class="ghost" onclick="vers('${esc(d.dkey)}')">历史</button><button class="ghost" onclick='newVer(${JSON.stringify(d.dkey)},${JSON.stringify(d.title)},${JSON.stringify(d.cat)},${JSON.stringify(d.partno)},${JSON.stringify(v.ver)})'>新版</button><button class="ghost danger" onclick="delVer('${esc(d.dkey)}',${v.id})">删除</button></td></tr>`;}).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>该筛选下暂无文档，点“文档总数”看全部，或点右上“上传文档”收录</div></td></tr>';
+  $('docs').innerHTML=rows.map(d=>{const v=latest(d);return `<tr><td><button class="tlink" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">${esc(d.title)}</button></td><td><span class="tag">${esc(d.cat)}</span></td><td>${docParts(d).length?docParts(d).map(p=>`<span class="plink" onclick="partLink('${esc(p)}')">${esc(p)}</span>`).join('<br>'):'<small>—</small>'}</td><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td class="ops"><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button><button class="ghost" onclick="vers('${esc(d.dkey)}')">历史</button><button class="ghost" onclick='newVer(${JSON.stringify(d.dkey)},${JSON.stringify(d.title)},${JSON.stringify(d.cat)},${JSON.stringify(d.partno)},${JSON.stringify(v.ver)})'>新版</button><button class="ghost danger" onclick="delVer('${esc(d.dkey)}',${v.id})">删除</button></td></tr>`;}).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>该筛选下暂无文档，点“文档总数”看全部，或点右上“上传文档”收录</div></td></tr>';
 }
 function setCat(c){$('dcat').value=c;loadDocs();}
 function partLink(no){switchTab('parts');$('pq').value=no;$('pg').value='';loadParts();}
@@ -314,7 +315,7 @@ function openUpload(pre){
   modal(`<h3>${pre?'上传新版本':'上传文档'}</h3>
   <label>标题</label><input id="m_title" value="${pre?esc(pre.title):''}">
   <label>类别</label><select id="m_cat">${allCats().map(c=>`<option ${pre&&pre.cat===c?'selected':''}>${c}</option>`).join('')}</select>
-  <label>料号（可选）</label><input id="m_part" value="${pre?esc(pre.partno):''}">
+  <label>料号（可选，多个用 / 分隔）</label><input id="m_part" value="${pre?esc(pre.partno):''}" placeholder="如 AF001637/AF002312">
   <label>版本号</label><input id="m_ver" value="${pre?esc(nextVer(pre.version)):'A/0'}">
   <label>备注</label><textarea id="m_note" rows="2"></textarea>
   <label>文件（≤50MB）</label><div class="drop" id="drop">点击选择或拖拽文件到此处</div><input id="m_file" type="file" class="hide">
@@ -336,13 +337,14 @@ async function doUpload(key){
   $('m_msg').textContent='上传中…';
   try{
     const b64=b64buf(await f.arrayBuffer());
-    const title=$('m_title').value||f.name,cat=$('m_cat').value,part=$('m_part').value,ver=$('m_ver').value,note=$('m_note').value;
+    const title=$('m_title').value||f.name,cat=$('m_cat').value,ver=$('m_ver').value,note=$('m_note').value;
+    const partsArr=$('m_part').value.trim()?$('m_part').value.trim().split(/[/,，;；\s]+/).map(x=>x.trim()).filter(Boolean):[];
     const dkey=key||('d'+Date.now());
     const safe=f.name.replace(/[\\/:*?"<>|]/g,'_');
     const path='docs/'+dkey+'/'+ver.replace('/','_')+'_'+safe;
     let d=DB.manifest.docs.find(x=>x.dkey===dkey);
-    if(!d){d={dkey,title,cat,partno:part,versions:[]};DB.manifest.docs.push(d);}
-    d.title=title;d.cat=cat;d.partno=part;
+    if(!d){d={dkey,title,cat,partno:partsArr[0]||'',partnos:partsArr,versions:[]};DB.manifest.docs.push(d);}
+    d.title=title;d.cat=cat;d.partno=partsArr[0]||'';d.partnos=partsArr;
     d.versions.push({id:Date.now(),ver,ts:Math.floor(Date.now()/1000),path,fname:f.name,size:f.size,uploader:USER,notes:note});
     await commitFiles([{path,content:b64},{path:'manifest.json',content:b64str(JSON.stringify(DB.manifest))}],'doc: '+title+' '+ver);
     await cacheSet('db',DB);closeModal();toast('已提交到云仓');loadDocs();
@@ -367,7 +369,7 @@ function loadParts(){
   pgs.innerHTML='<option value="">全部组别</option>'+gset.map(x=>`<option value="${esc(x)}" ${x===curg?'selected':''}>${esc(x==='/'?'/（未标注）':x)}</option>`).join('');
   const g=pgs.value;
   const rows=all.filter(r=>(!g||r.grp===g)&&(!q||(r.partno+' '+r.name+' '+r.model+' '+r.supplier+' '+r.grp).toLowerCase().includes(q)));
-  const dmap={};DB.manifest.docs.forEach(d=>{if(d.partno)dmap[d.partno]=(dmap[d.partno]||0)+1;});
+  const dmap={};DB.manifest.docs.forEach(d=>docParts(d).forEach(p=>{dmap[p]=(dmap[p]||0)+1;}));
   const counts={};all.forEach(r=>{const k=r.grp||'/';counts[k]=(counts[k]||0)+1;});
   const order=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
   $('pstats').innerHTML=`<div class="stat ${!g?'on':''}" onclick="setPg('')"><b>${all.length}</b><span>料号总数</span></div>`+order.map(([k,n])=>`<div class="stat ${g===k?'on':''}" onclick="setPg('${esc(k)}')"><b>${n}</b><span>${esc(k==='/'?'未标注组别':k)}</span></div>`).join('')+`<small class="stathint">点卡片按组别筛选 · 点料号看详情 · 当前显示 ${rows.length} / ${all.length} 条</small>`;
@@ -377,7 +379,7 @@ function loadParts(){
 function setPg(g){$('pg').value=g;loadParts();}
 function openPartView(no){
   const r=DB.parts.rows.find(x=>x.partno===no);if(!r)return;
-  const rel=DB.manifest.docs.filter(d=>d.partno===no);
+  const rel=DB.manifest.docs.filter(d=>docParts(d).includes(no));
   const iss=DB.issues.rows.filter(x=>x.partno===no).slice(-3).reverse();
   const lgs=DB.ledger.rows.filter(x=>x.partno===no).slice(-3).reverse();
   const cur=DB.keypoints.map[no]||'';
@@ -492,7 +494,7 @@ async function doPlanImport(){const ls=$('i_csv').value.split(/\r?\n/).map(l=>l.
  try{await putJson('plan.json',DB.plan,'plan import '+n);await cacheSet('db',DB);closeModal();toast('导入 '+n+' 项');loadPlan();}catch(e){$('m_msg').textContent=e.message;}}
 /* ---------- 检验要点 ---------- */
 function openKeys(no){
-  const rel=DB.manifest.docs.filter(d=>d.partno===no);
+  const rel=DB.manifest.docs.filter(d=>docParts(d).includes(no));
   const cur=DB.keypoints.map[no]||'';
   modal(`<h3>检验要点 · ${esc(no)}</h3><p><small>${esc(nameOf(no))} · ${esc(supOf(no))}</small></p>
   <label>关联文档（点击查看）</label>${rel.length?rel.map(d=>`<div style="margin:4px 0"><button class="ghost" onclick="dl('${esc(latest(d).path)}','${esc(latest(d).fname)}')">${esc(d.title)}（${esc(latest(d).ver)}）</button></div>`).join(''):'<small>暂无关联文档，可在文档库上传时填料号</small>'}
