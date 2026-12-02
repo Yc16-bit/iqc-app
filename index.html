@@ -182,7 +182,7 @@ let DB={manifest:{docs:[]},parts:{rows:[]},issues:{rows:[]},ledger:{rows:[]},pla
 let OFFLINE=false,USER='me',toastTimer=0,pickFile=null;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2400);}
 function modal(html){$('modal').innerHTML=html;$('mask').classList.remove('hide');}
-function closeModal(){$('mask').classList.add('hide');}
+function closeModal(){if(viewURL){URL.revokeObjectURL(viewURL);viewURL=null;}$('mask').classList.add('hide');}
 $('mask').onclick=e=>{if(e.target===$('mask'))closeModal();};
 /* ---------- 本地口令_gate ---------- */
 async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
@@ -255,12 +255,22 @@ function loadDocs(){
   $('dstats').innerHTML=`<div class="stat"><b>${all.length}</b><span>文档总数</span></div><div class="stat"><b>${cnt('SIP')}</b><span>SIP / 指导书</span></div><div class="stat"><b>${cnt('检验报告')}</b><span>检验报告</span></div><div class="stat"><b>${cnt('质量分析')}</b><span>质量分析</span></div><div class="stat"><b>${cnt('认证合规')}</b><span>认证合规</span></div><div class="stat"><b>${cnt('检验记录')+cnt('标准规范')+cnt('其他')}</b><span>记录 / 标准 / 其他</span></div>`;
   $('docs').innerHTML=rows.map(d=>{const v=latest(d);return `<tr><td>${esc(d.title)}</td><td><span class="tag">${esc(d.cat)}</span></td><td>${esc(d.partno)||'<small>—</small>'}</td><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td class="ops"><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button><button class="ghost" onclick="vers('${esc(d.dkey)}')">历史</button><button class="ghost" onclick='newVer(${JSON.stringify(d.dkey)},${JSON.stringify(d.title)},${JSON.stringify(d.cat)},${JSON.stringify(d.partno)},${JSON.stringify(v.ver)})'>新版</button><button class="ghost danger" onclick="delVer('${esc(d.dkey)}',${v.id})">删除</button></td></tr>`;}).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>暂无文档，点击右上“上传文档”开始收录</div></td></tr>';
 }
+let viewURL=null;
 async function dl(path,fname){
-  try{const b=await rawBlob(path);const u=URL.createObjectURL(b);
-    if(/\.pdf$/i.test(fname)){window.open(u,'_blank');}else{const a=document.createElement('a');a.href=u;a.download=fname;a.click();}
-    setTimeout(()=>URL.revokeObjectURL(u),60000);
+  try{toast('正在加载 '+fname+' …');
+    const b=await rawBlob(path);
+    if(viewURL)URL.revokeObjectURL(viewURL);
+    viewURL=URL.createObjectURL(b);
+    const u=viewURL;
+    let body;
+    if(/\.pdf$/i.test(fname)){body='<iframe src="'+u+'" style="width:100%;height:60vh;border:0;border-radius:8px;background:#fff"></iframe><div class="msg"><small>手机若预览空白或只有一页，点下方“新标签页打开”或“下载原件”。</small></div>';}
+    else if(/\.(png|jpe?g|gif|webp|bmp)$/i.test(fname)){body='<img src="'+u+'" style="max-width:100%;max-height:60vh;border-radius:8px">';}
+    else{body='<div class="empty"><div>▦</div>该格式不支持在线预览，请下载后本地打开</div>';}
+    modal('<h3>'+esc(fname)+'</h3>'+body+'<div class="act"><button onclick="closeModal()">关闭</button><button class="ghost" onclick="openViewTab()">新标签页打开</button><button class="pri" onclick=\'saveView(${JSON.stringify(fname)})\'>下载原件</button></div>');
   }catch(e){toast(e.message);}
 }
+function openViewTab(){if(viewURL)window.open(viewURL,'_blank');}
+function saveView(fname){if(!viewURL)return;const a=document.createElement('a');a.href=viewURL;a.download=fname;document.body.appendChild(a);a.click();a.remove();}
 function vers(key){
   const d=DB.manifest.docs.find(x=>x.dkey===key);if(!d)return;
   modal('<h3>版本历史 · '+esc(d.title)+'</h3><div class="tablewrap" style="max-height:50vh"><table><tr><th>版本</th><th>上传人</th><th>时间</th><th>文件</th></tr>'+d.versions.slice().reverse().map(v=>`<tr><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button></td></tr>`).join('')+'</table></div><div class="act"><button onclick="closeModal()">关闭</button></div>');
