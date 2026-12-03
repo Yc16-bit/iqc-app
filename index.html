@@ -60,6 +60,8 @@ tbody tr{transition:background .12s}
 tbody tr:hover{background:#f7fafc}
 tbody tr:last-child td{border-bottom:none}
 td.ops{white-space:nowrap}
+.ops .more{display:none}
+@media(max-width:720px){#t-docs tbody td.ops .more{display:inline-block}}
 .tag{display:inline-block;padding:2.5px 10px;border-radius:999px;font-size:11.5px;font-weight:600;letter-spacing:.02em;background:#eef4ff;color:var(--info);border:1px solid #c9d9f6;white-space:nowrap}
 .tag.st-待处理{background:#fdf6e7;color:var(--warn);border-color:#f0dfb6}
 .tag.st-处理中{background:#eef4ff;color:var(--info);border-color:#c9d9f6}
@@ -313,6 +315,7 @@ function doInstall(){if(deferredInstall){deferredInstall.prompt();deferredInstal
         <button onclick="resetCache()">清除本机缓存并重建</button>
       </div>
       <div class="msg" id="s_diag" style="white-space:pre-wrap;margin-top:10px"></div>
+      <div class="msg" id="s_syncdetail" style="white-space:pre-wrap;margin-top:10px"></div>
       <p style="margin-top:16px"><small>
         架构：APP 外壳放在公开仓库（仅代码，无数据）经 GitHub Pages 托管；全部料号 / 文档 / 异常记录存于<b>私有仓库</b>，仅你的 Token 可读写。<br>
         Token 只保存在本机浏览器，不会上传到任何第三方；不用时可在 GitHub 设置里随时撤销。<br>
@@ -479,12 +482,12 @@ async function loadAll(){
   if(OFFLINE)$('offbanner').textContent='未完全同步：'+(LS.gh_err||'未知')+' · 正在自动重试';
   renderAll();
 }
-let retryTimer=0,retryN=0,lastTry=0;
+let retryTimer=0,retryN=0,lastTry=0,tryLater=0;
 function scheduleRetry(){clearTimeout(retryTimer);if(!CFG.owner||!CFG.token||retryN>=8)return;const wait=[8,15,30,45,60,90,120,180][retryN];retryN++;retryTimer=setTimeout(()=>{if(document.hidden){retryN--;scheduleRetry();}else{trySync();}},wait*1000);}
-async function trySync(){const now=Date.now();if(now-lastTry<12000)return;lastTry=now;await loadAll();}
+async function trySync(){const now=Date.now();const gap=now-lastTry;if(gap<12000){clearTimeout(tryLater);tryLater=setTimeout(trySync,12000-gap);return;}lastTry=now;await loadAll();}
 function appVisible(){return !$('app').classList.contains('hide');}
 function syncNow(){lastTry=Date.now();retryN=0;clearTimeout(retryTimer);loadAll().then(()=>toast(OFFLINE?'仍离线，稍后会自动重试':'已同步 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})));}
-function renderAll(){normDocs();loadDocs();loadParts();loadIssues();loadLedger();loadScore();loadPlan();$('s_sync').textContent=LS.gh_sync?fmt(LS.gh_sync/1000):'—';$('s_owner').value=CFG.owner;$('s_repo').value=CFG.repo;$('s_token').value=CFG.token;$('s_diag').textContent=LS.gh_detail||'';}
+function renderAll(){normDocs();loadDocs();loadParts();loadIssues();loadLedger();loadScore();loadPlan();$('s_sync').textContent=LS.gh_sync?fmt(LS.gh_sync/1000):'—';$('s_owner').value=CFG.owner;$('s_repo').value=CFG.repo;$('s_token').value=CFG.token;$('s_syncdetail').textContent=LS.gh_detail||'';}
 /* ---------- 文档 ---------- */
 function normDocs(){DB.manifest.docs.forEach(d=>{if(!d.versions||!d.versions.length)d.versions=(d.files||[]).map((f,i)=>({id:i+1,ver:f.v||('v'+(i+1)),ts:Date.parse(f.date||d.added||'')/1000||0,path:f.path,fname:(f.path||'').split('/').pop(),size:f.size||0,uploader:'me',notes:f.notes||''}));});}
 function latest(d){if(!d.versions||!d.versions.length)normDocs();return d.versions[d.versions.length-1];}
@@ -500,7 +503,16 @@ function loadDocs(){
   const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5);
   $('dstats').innerHTML=`<div class="stat ${!cat?'on':''}" onclick="setCat('')"><b>${all.length}</b><span>文档总数</span></div>`+top.map(([c,n])=>`<div class="stat ${cat===c?'on':''}" onclick="setCat('${esc(c)}')"><b>${n}</b><span>${esc(c)}</span></div>`).join('');
   let dh=$('dhintc');if(!dh){dh=document.createElement('div');dh.id='dhintc';dh.className='stathint';$('dstats').after(dh);}dh.textContent=`点卡片筛选类别，再点“文档总数”看全部 · 当前显示 ${rows.length} / ${all.length} 份`;
-  $('docs').innerHTML=rows.map(d=>{const v=latest(d);return `<tr><td><button class="tlink" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">${esc(d.title)}</button></td><td><span class="tag">${esc(d.cat)}</span></td><td>${docParts(d).length?docParts(d).map(p=>`<span class="plink" onclick="partLink('${esc(p)}')">${esc(p)}</span>`).join('<br>'):'<small>—</small>'}</td><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td class="ops"><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button><button class="ghost" onclick="vers('${esc(d.dkey)}')">历史</button><button class="ghost" onclick='newVer(${JSON.stringify(d.dkey)},${JSON.stringify(d.title)},${JSON.stringify(d.cat)},${JSON.stringify(d.partno)},${JSON.stringify(v.ver)})'>新版</button><button class="ghost danger" onclick="delVer('${esc(d.dkey)}',${v.id})">删除</button></td></tr>`;}).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>该筛选下暂无文档，点“文档总数”看全部，或点右上“上传文档”收录</div></td></tr>';
+  $('docs').innerHTML=rows.map(d=>{const v=latest(d);return `<tr><td><button class="tlink" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">${esc(d.title)}</button></td><td><span class="tag">${esc(d.cat)}</span></td><td>${docParts(d).length?docParts(d).map(p=>`<span class="plink" onclick="partLink('${esc(p)}')">${esc(p)}</span>`).join('<br>'):'<small>—</small>'}</td><td><span class="tag">${esc(v.ver)}</span></td><td>${esc(v.uploader)}</td><td><small>${fmt(v.ts)}</small></td><td class="ops"><button class="ghost" onclick="dl('${esc(v.path)}','${esc(v.fname)}')">查看</button><button class="ghost more" onclick="docMore('${esc(d.dkey)}')">⋯</button><button class="ghost" onclick="vers('${esc(d.dkey)}')">历史</button><button class="ghost" onclick='newVer(${JSON.stringify(d.dkey)},${JSON.stringify(d.title)},${JSON.stringify(d.cat)},${JSON.stringify(d.partno)},${JSON.stringify(v.ver)})'>新版</button><button class="ghost danger" onclick="delVer('${esc(d.dkey)}',${v.id})">删除</button></td></tr>`;}).join('')||'<tr><td colspan="7"><div class="empty"><div>▦</div>该筛选下暂无文档，点“文档总数”看全部，或点右上“上传文档”收录</div></td></tr>';
+}
+function docMore(key){
+  const d=DB.manifest.docs.find(x=>x.dkey===key);if(!d)return;const v=latest(d);
+  const args=JSON.stringify(d.dkey)+','+JSON.stringify(d.title)+','+JSON.stringify(d.cat)+','+JSON.stringify(d.partno||'')+','+JSON.stringify(v.ver);
+  modal('<h3>'+esc(d.title)+'</h3><div class="act" style="display:flex;flex-direction:column;gap:8px;align-items:stretch">'+
+    '<button onclick="closeModal();vers(&quot;'+esc(key)+'&quot;)">历史版本</button>'+
+    "<button onclick='closeModal();newVer("+args+")'>上传新版本</button>"+
+    '<button class="danger" onclick="closeModal();delVer(&quot;'+esc(key)+'&quot;,'+v.id+')">删除当前版本</button>'+
+    '<button class="ghost" onclick="closeModal()">取消</button></div>');
 }
 function setCat(c){$('dcat').value=c;loadDocs();}
 function partLink(no){switchTab('parts');$('pq').value=no;$('pg').value='';loadParts();}
