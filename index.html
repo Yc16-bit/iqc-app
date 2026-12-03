@@ -366,7 +366,7 @@ function gh(path,opt){opt=opt||{};
     await new Promise(rs=>setTimeout(rs,400*(i+1)*(i+1)));
   }})();}
 function repoBase(){return '/repos/'+CFG.owner+'/'+CFG.repo;}
-async function rawText(path){const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(r.status===404)return null;if(!r.ok)throw new Error('读取 '+path+' 失败 '+r.status);return await r.text();}
+async function rawText(path){try{const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(r.status===404)return null;if(!r.ok)throw new Error('HTTP '+r.status);return await r.text();}catch(e){throw new Error(path+'：'+(e.message||e));}}
 async function rawBlob(path){const hit=await cacheGet('file:'+path);if(hit)return hit;const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(!r.ok)throw new Error('下载失败 '+r.status);const b=await r.blob();cacheSet('file:'+path,b);return b;}
 async function fileSha(path){const r=await gh(repoBase()+'/contents/'+path+'?ref=main&_='+Date.now(),{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('meta '+r.status);const j=await r.json();return (j&&!Array.isArray(j))?j.sha:null;}
 /* 兜底：contents GET 偶发404/无sha时，从 git tree 直接取 blob sha */
@@ -420,10 +420,10 @@ async function loadAll(){
     const sp=await rawText('suppliers.json');DB.suppliers=sp?JSON.parse(sp):{rows:[]};
     const dp=await rawText('dispatch.json');DB.dispatch=dp?JSON.parse(dp):{};
     const di=await rawText('dwgindex.json');DB.dwgindex=di?JSON.parse(di):{rows:[]};
-    OFFLINE=false;LS.gh_sync=Date.now();await cacheSet('db',DB);
-  }catch(e){OFFLINE=true;const c=await cacheGet('db');if(c)DB=c;toast('云仓读取失败，使用缓存：'+e.message);}
+    OFFLINE=false;delete LS.gh_err;LS.gh_sync=Date.now();await cacheSet('db',DB);
+  }catch(e){OFFLINE=true;LS.gh_err=(e.message||String(e));const c=await cacheGet('db');if(c)DB=c;toast('云仓读取失败，使用缓存');}
   $('offbanner').classList.toggle('hide',!OFFLINE);
-  if(OFFLINE)$('offbanner').textContent='离线模式：显示本机缓存数据，联网后点“同步”刷新';
+  if(OFFLINE)$('offbanner').textContent='离线模式：显示本机缓存数据 · 失败原因：'+(LS.gh_err||'未知')+' · 联网后点“同步”刷新';
   renderAll();
 }
 function syncNow(){loadAll().then(()=>toast(OFFLINE?'仍离线':'已同步 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})));}
