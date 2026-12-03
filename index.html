@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IQC 质量平台 · 云版</title>
 <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#0e2a47">
-<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="theme-color" content="#f5f8fd">
+<link rel="apple-touch-icon" href="./icon-192.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="IQC质量">
 <style>
@@ -130,6 +130,37 @@ footer{text-align:center;color:#9aa5b1;font-size:11.5px;letter-spacing:.04em;pad
 .kv{background:#f8fafc;border:1px solid var(--hair);border-radius:10px;padding:9px 12px;font-size:13px;white-space:pre-wrap;max-height:150px;overflow:auto}
 #offbanner{background:#fdf6e7;color:#96660f;font-size:12px;text-align:center;padding:5px;letter-spacing:.3px}
 @media(max-width:720px){header{gap:8px}header h1{font-size:15px;white-space:nowrap}header .logo{width:28px;height:28px;font-size:11px;flex:none}header button{padding:5px 10px;font-size:12px;flex:none}#t-docs th:nth-child(5),#t-docs td:nth-child(5),#t-docs th:nth-child(6),#t-docs td:nth-child(6){display:none}#t-parts th:nth-child(4),#t-parts td:nth-child(4),#t-parts th:nth-child(5),#t-parts td:nth-child(5),#t-parts th:nth-child(6),#t-parts td:nth-child(6){display:none}#t-docs table{table-layout:fixed}#t-docs th:nth-child(2),#t-docs td:nth-child(2){width:68px}#t-docs th:nth-child(3),#t-docs td:nth-child(3){width:100px}#t-docs td:nth-child(3){font-size:11.5px}#t-docs th:nth-child(4),#t-docs td:nth-child(4){width:70px}#t-docs th:nth-child(7),#t-docs td:nth-child(7){width:58px}#t-docs th,#t-docs td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#t-docs td .tlink{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}#t-docs td.ops{text-overflow:clip}}
+/* ---------- ColorOS 质感皮肤（覆盖层，仅改视觉不改布局） ---------- */
+:root{--bg:#f2f5fa;--b:#2f6bf0;--b2:#4a8dff;--hair:rgba(20,50,100,.06);--sh:0 4px 20px -4px rgba(35,70,140,.08);--sh2:0 10px 34px -8px rgba(35,70,140,.14);--ring:0 0 0 3.5px rgba(74,141,255,.18)}
+body{background:linear-gradient(180deg,#f5f8fd 0%,#eef2f9 100%);background-attachment:fixed}
+header{background:rgba(255,255,255,.82);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);color:var(--ink);box-shadow:0 1px 0 var(--hair),0 6px 20px -12px rgba(35,70,140,.15)}
+header .logo{background:#fff url('./icon-192.png?v=2') center/cover no-repeat;border:none;border-radius:11px;box-shadow:0 3px 10px -3px rgba(47,107,240,.4);font-size:0;color:transparent}
+header h1{color:var(--ink);font-weight:700}
+header h1 small{color:var(--mut);opacity:.75}
+header .who{background:#eef3fc;border:1px solid #d9e5f8;color:#3c5a86}
+header button{background:#eef3fc;border:1px solid #d9e5f8;color:#3c5a86;border-radius:999px}
+header button:hover{background:#e2ecfb;color:var(--b);border-color:#c4daf6}
+nav{background:rgba(255,255,255,.75);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5)}
+nav button{color:#72809a;border-radius:999px;border-bottom:none;margin:6px 0;padding:8px 16px}
+nav button.on{background:linear-gradient(135deg,#e8f0fe,#f2f7ff);color:var(--b);font-weight:650;border-bottom:none}
+nav button:hover{background:rgba(74,141,255,.08);color:var(--b)}
+.stat,.card,.tablewrap{border-radius:18px;border:1px solid rgba(20,50,100,.04);box-shadow:var(--sh)}
+.stat.on{background:linear-gradient(135deg,#eaf2ff,#f7faff);border-color:rgba(74,141,255,.35);box-shadow:0 0 0 3px rgba(74,141,255,.12),var(--sh)}
+.stat b{background:linear-gradient(135deg,#2f6bf0,#4a8dff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+th{background:#f8fafd}
+tbody tr:hover{background:#f5f9ff}
+button{border-radius:999px}
+button.pri{background:linear-gradient(135deg,#5ea2ff,#2f6bf0);box-shadow:0 4px 14px -4px rgba(47,107,240,.5)}
+button.pri:hover{background:linear-gradient(135deg,#6dabff,#3a78f5)}
+input,select,textarea{border-radius:12px;background:#f5f7fb;border-color:transparent}
+input:focus,select:focus,textarea:focus{background:#fff;border-color:var(--b2)}
+.tag{border-width:0;padding:3px 11px}
+.modal{border-radius:22px}
+.loginwrap{background:linear-gradient(135deg,#0a1f3d 0%,#12325e 45%,#1c4f96 75%,#2f6bf0 110%)}
+.lb-logo{background:#fff url('./icon-192.png?v=2') center/cover no-repeat;border:none;border-radius:18px;box-shadow:0 8px 24px -6px rgba(0,0,0,.35);font-size:0;color:transparent}
+.loginbtn{border-radius:999px}
+#toast{border-radius:999px;background:rgba(22,40,59,.92);backdrop-filter:blur(6px)}
+.drop{border-radius:14px}
 </style>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});}

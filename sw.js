@@ -1,6 +1,6 @@
 /* IQC 个人云版 PWA SW：外壳预缓存，离线可开；数据离线由 IndexedDB 承担 */
-const C = 'iqc-cloud-pwa-v6';
-const SHELL = ['./manifest.json', './icon-192.png', './icon-512.png'];
+const C = 'iqc-cloud-pwa-v7';
+const SHELL = ['./manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -16,5 +16,6 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(C).then(c => c.put('./index.html', cp)); return r; }).catch(() => caches.match('./index.html')));
     return;
   }
-  e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(req, cp)); } return r; })));
+  // 静态资源网络优先，离线回缓存，避免旧图标/旧外壳卡住
+  e.respondWith(fetch(req).then(r => { if (r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(req, cp)); } return r; }).catch(() => caches.match(req).then(h => h || fetch(req))));
 });
