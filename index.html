@@ -338,7 +338,7 @@ let CFG={owner:LS.gh_owner||'',repo:LS.gh_repo||'iqc-data',token:LS.gh_token||''
 let DB={manifest:{docs:[]},parts:{rows:[]},issues:{rows:[]},ledger:{rows:[]},plan:{rows:[]},keypoints:{map:{}}};
 let OFFLINE=false,USER='me',toastTimer=0,pickFile=null;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2400);}
-let __mseq=0,__useq=0,__syncGen=0;
+let __mseq=0,__useq=0,__syncGen=0;const __lastWrite={};
 function modal(html){if(window.__cfm){const f=window.__cfm;window.__cfm=null;f(false);}__mseq++;$('modal').innerHTML=html;$('mask').classList.remove('hide');}
 function closeModal(seq){if(seq!==undefined&&seq!==__mseq)return;__useq++;if(viewURL){URL.revokeObjectURL(viewURL);viewURL=null;}if(window.__cfm){const f=window.__cfm;window.__cfm=null;f(false);}$('mask').classList.add('hide');}
 $('mask').onclick=e=>{if(e.target===$('mask'))closeModal();};
@@ -400,7 +400,7 @@ async function blobSha(path){try{const tr=await gh(repoBase()+'/git/trees/main?r
 function b64buf(buf){const u8=new Uint8Array(buf);let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s);}
 function b64str(s){return b64buf(new TextEncoder().encode(s).buffer);}
 async function commitFiles(files,msg){
-  __syncGen++;
+  files.forEach(f=>{__lastWrite[f.path]=Date.now();});
   let ref=await gh(repoBase()+'/git/ref/heads/main');
   if(ref.status===404){await gh(repoBase()+'/contents/manifest.json',{method:'PUT',body:JSON.stringify({message:'init',content:b64str(JSON.stringify(DB.manifest))})});ref=await gh(repoBase()+'/git/ref/heads/main');}
   if(!ref.ok)throw new Error('仓库不可达 '+ref.status);
@@ -421,7 +421,7 @@ async function commitFiles(files,msg){
   if(!up.ok)throw new Error('ref '+up.status);
 }
 async function putJson(path,obj,msg){
-  __syncGen++;
+  __lastWrite[path]=Date.now();
   const mk=()=>({message:msg,content:b64str(JSON.stringify(obj))});
   let last='';
   for(let attempt=0;attempt<3;attempt++){
@@ -450,8 +450,10 @@ async function loadAll(){
     for(const k of Object.keys(defs)){
       const path=k+'.json';
       try{
+        const t0=Date.now();
         const t=await rawText(path);
-        if(gen!==__syncGen)return; /* 期间发生写入或新同步：放弃本次旧结果 */
+        if(gen!==__syncGen)return; /* 已有更新的同步在跑：放弃本次旧结果 */
+        if((__lastWrite[path]||0)>t0){detail.push(k+' ↻ 取数期间有写入，保留本机新数据');continue;}
         if(t==null){
           /* 云端本就没有该文件（如尚未建计划）：视为空，不算失败、不重试 */
           if(k==='manifest'&&old&&old.manifest&&old.manifest.docs&&old.manifest.docs.length){DB.manifest=old.manifest;detail.push(k+' ○ 云端无文件，暂用本机缓存');}
