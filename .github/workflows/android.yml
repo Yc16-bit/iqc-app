@@ -57,9 +57,9 @@ jobs:
         run: |
           set -e
           mkdir -p dl
-          cp android/app/build/outputs/apk/release/app-release.apk dl/IQC-Android-v1.2.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dl/IQC-Android-v1.3.apk
           git config user.name 'iqc-bot'
           git config user.email 'bot@users.noreply.github.com'
-          git add dl/IQC-Android-v1.2.apk fingerprint.txt
-          git commit -m 'android v1.2 apk (open pdf via system viewer)'
+          git add dl/IQC-Android-v1.3.apk fingerprint.txt
+          git commit -m 'android v1.3 apk (ColorOS icon)'
           git push
