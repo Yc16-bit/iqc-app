@@ -338,7 +338,7 @@ let DB={manifest:{docs:[]},parts:{rows:[]},issues:{rows:[]},ledger:{rows:[]},pla
 let OFFLINE=false,USER='me',toastTimer=0,pickFile=null;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2400);}
 function modal(html){$('modal').innerHTML=html;$('mask').classList.remove('hide');}
-function closeModal(){if(viewURL){URL.revokeObjectURL(viewURL);viewURL=null;}$('mask').classList.add('hide');}
+function closeModal(){if(viewURL){URL.revokeObjectURL(viewURL);viewURL=null;}if(window.__cfm){const f=window.__cfm;window.__cfm=null;f(false);}$('mask').classList.add('hide');}
 $('mask').onclick=e=>{if(e.target===$('mask'))closeModal();};
 /* ---------- 本地口令_gate ---------- */
 async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
@@ -800,8 +800,13 @@ async function cacheAllDocs(){
   box.textContent='离线包完成：'+ok+' 份已缓存（'+(bytes/1048576).toFixed(1)+'MB），失败 '+fail+'。\n之后断网也能直接打开这些文件。';
 }
 function askConfirm(msg,okText){return new Promise(res=>{window.__cfm=res;modal('<h3>请确认</h3><div class="msg">'+esc(msg)+'</div><div class="act"><button onclick="__cfmDone(false)">取消</button><button class="danger" onclick="__cfmDone(true)">'+esc(okText||'确定')+'</button></div>');});}
-function __cfmDone(v){const f=window.__cfm;window.__cfm=null;closeModal();if(f)f(v);}
-function netMsg(e){const m=(e&&(e.message||String(e)))||'未知错误';return /Failed to fetch|超时|NetworkError|load failed/i.test(m)?'网络中断，本次未提交，数据保持原样，请稍后重试（'+m+'）':m;}
+function __cfmDone(v){const f=window.__cfm;window.__cfm=null;$('mask').classList.add('hide');if(f)f(v);}
+function netMsg(e){const m=(e&&(e.message||String(e)))||'未知错误';
+  if(/Failed to fetch|超时|NetworkError|load failed|网络连接失败/i.test(m))return '网络中断，本次未提交，数据保持原样，请稍后重试';
+  if(/401/.test(m))return 'Token 无效或已撤销，本次未保存，请到云设重新填写';
+  if(/403/.test(m))return '云仓拒绝写入（403，可能是权限或限流），本次未保存，数据已还原';
+  const h=/(\d{3})\s*$/.exec(m);if(h)return '云仓返回 '+h[1]+'，本次未保存，数据已还原，请稍后重试';
+  return m;}
 async function resetCache(){
   if(!await askConfirm('只清除本机缓存并重新同步，云端数据不受影响，确定？','清除并重建'))return;
   try{indexedDB.deleteDatabase('iqc-cloud');}catch(e){}
