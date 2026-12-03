@@ -290,6 +290,8 @@ function doInstall(){if(deferredInstall){deferredInstall.prompt();deferredInstal
   <section id="t-score" class="hide">
     <div class="bar"><small>按供应商自动聚合台账与异常，无需手工统计</small></div>
     <div class="tablewrap"><table><thead><tr><th>供应商</th><th>批次</th><th>合格率</th><th>退货</th><th>让步</th><th>异常数</th></tr></thead><tbody id="score"></tbody></table></div>
+    <div class="bar" style="margin-top:12px"><b>质量目标对照</b><input id="supq" placeholder="搜供应商/品类/SQE" style="flex:1;max-width:240px" oninput="loadScore()"><small>目标来自供应商质量目标明细</small></div>
+    <div class="tablewrap"><table><thead><tr><th>组类</th><th>供应商</th><th>细分品类</th><th>责任SQE</th><th>合格率目标</th><th>PPM目标</th><th>台账批次</th><th>异常</th></tr></thead><tbody id="score_tgt"></tbody></table></div>
   </section>
   <section id="t-plan" class="hide">
     <div class="bar"><button class="pri" onclick="openPlan()">＋ 新增计划/到期</button><button onclick="openPlanImport()">CSV 导入</button><small>逾期红字 · 30天内临近提醒</small></div>
@@ -402,6 +404,7 @@ async function loadAll(){
     DB.manifest=m?JSON.parse(m):{docs:[]};DB.parts=p?JSON.parse(p):{rows:[]};DB.issues=i?JSON.parse(i):{rows:[]};
     const lg=await rawText('ledger.json'),pl=await rawText('plan.json'),kp=await rawText('keypoints.json');
     DB.ledger=lg?JSON.parse(lg):{rows:[]};DB.plan=pl?JSON.parse(pl):{rows:[]};DB.keypoints=kp?JSON.parse(kp):{map:{}};
+    const sp=await rawText('suppliers.json');DB.suppliers=sp?JSON.parse(sp):{rows:[]};
     OFFLINE=false;LS.gh_sync=Date.now();await cacheSet('db',DB);
   }catch(e){OFFLINE=true;const c=await cacheGet('db');if(c)DB=c;toast('云仓读取失败，使用缓存：'+e.message);}
   $('offbanner').classList.toggle('hide',!OFFLINE);
@@ -625,6 +628,16 @@ function loadScore(){
   const iss={};for(const i of DB.issues.rows){const s=supOf(i.partno)||'（未标注）';iss[s]=(iss[s]||0)+1;}
   const rows=Object.keys(agg).sort((a,b)=>agg[b].b-agg[a].b);
   $('score').innerHTML=rows.map(s=>{const a=agg[s];const rate=a.b?Math.round(a.ok*1000/a.b)/10:0;return `<tr><td><b>${esc(s)}</b></td><td>${a.b}</td><td><span class="tag ${rate>=98?'st-已关闭':rate>=95?'st-处理中':'st-待处理'}">${rate}%</span></td><td>${a.ret}</td><td>${a.con}</td><td>${iss[s]||0}</td></tr>`;}).join('')||'<tr><td colspan="6"><div class="empty"><div>▦</div>暂无台账数据，登记来料后自动聚合</div></td></tr>';
+  const q=(($('supq')&&$('supq').value)||'').trim().toLowerCase();
+  const tg=(DB.suppliers&&DB.suppliers.rows)||[];
+  const hit=tg.filter(r=>!q||[r.group,r.cat,r.full,r.supplier,r.sqe,r.subcat].join(' ').toLowerCase().includes(q));
+  $('score_tgt').innerHTML=hit.map(r=>{
+    const a=agg[r.supplier]||agg[r.full];const n=a?a.b:0;const ex=iss[r.supplier]||iss[r.full]||0;
+    const tgt=parseFloat(String(r.rate_target).replace(/[^0-9.]/g,''))||0;
+    const rate=n?Math.round(a.ok*1000/n)/10:null;
+    const cls=rate==null?'':(rate>=tgt?'st-已关闭':(rate>=tgt-1?'st-处理中':'st-待处理'));
+    return `<tr><td>${esc(r.group)}</td><td><b>${esc(r.supplier)}</b><br><small>${esc(r.full)}</small></td><td>${esc(r.subcat)}</td><td>${esc(r.sqe)}</td><td>${esc(r.rate_target)}</td><td>${esc(r.ppm_target)}</td><td>${n||'—'}${rate!=null?` <span class="tag ${cls}">${rate}%</span>`:''}</td><td>${ex||'—'}</td></tr>`;
+  }).join('')||'<tr><td colspan="8"><div class="empty"><div>▦</div>无匹配目标行</div></td></tr>';
 }
 /* ---------- 周期计划 ---------- */
 function loadPlan(){
