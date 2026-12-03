@@ -420,13 +420,17 @@ async function loadAll(){
     const sp=await rawText('suppliers.json');DB.suppliers=sp?JSON.parse(sp):{rows:[]};
     const dp=await rawText('dispatch.json');DB.dispatch=dp?JSON.parse(dp):{};
     const di=await rawText('dwgindex.json');DB.dwgindex=di?JSON.parse(di):{rows:[]};
-    OFFLINE=false;delete LS.gh_err;LS.gh_sync=Date.now();await cacheSet('db',DB);
-  }catch(e){OFFLINE=true;LS.gh_err=(e.message||String(e));const c=await cacheGet('db');if(c)DB=c;toast('云仓读取失败，使用缓存');}
+    OFFLINE=false;delete LS.gh_err;LS.gh_sync=Date.now();retryN=0;clearTimeout(retryTimer);await cacheSet('db',DB);
+  }catch(e){OFFLINE=true;LS.gh_err=(e.message||String(e));const c=await cacheGet('db');if(c)DB=c;toast('云仓读取失败，先用缓存，正在自动重试');scheduleRetry();}
   $('offbanner').classList.toggle('hide',!OFFLINE);
-  if(OFFLINE)$('offbanner').textContent='离线模式：显示本机缓存数据 · 失败原因：'+(LS.gh_err||'未知')+' · 联网后点“同步”刷新';
+  if(OFFLINE)$('offbanner').textContent='离线模式：显示本机缓存数据 · 失败原因：'+(LS.gh_err||'未知')+' · 正在自动重试';
   renderAll();
 }
-function syncNow(){loadAll().then(()=>toast(OFFLINE?'仍离线':'已同步 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})));}
+let retryTimer=0,retryN=0,lastTry=0;
+function scheduleRetry(){clearTimeout(retryTimer);if(!CFG.owner||!CFG.token||retryN>=8)return;const wait=[8,15,30,45,60,90,120,180][retryN];retryN++;retryTimer=setTimeout(()=>{if(document.hidden){retryN--;scheduleRetry();}else{trySync();}},wait*1000);}
+async function trySync(){const now=Date.now();if(now-lastTry<12000)return;lastTry=now;await loadAll();}
+function appVisible(){return !$('app').classList.contains('hide');}
+function syncNow(){lastTry=Date.now();retryN=0;clearTimeout(retryTimer);loadAll().then(()=>toast(OFFLINE?'仍离线，稍后会自动重试':'已同步 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})));}
 function renderAll(){normDocs();loadDocs();loadParts();loadIssues();loadLedger();loadScore();loadPlan();$('s_sync').textContent=LS.gh_sync?fmt(LS.gh_sync/1000):'—';$('s_owner').value=CFG.owner;$('s_repo').value=CFG.repo;$('s_token').value=CFG.token;}
 /* ---------- 文档 ---------- */
 function normDocs(){DB.manifest.docs.forEach(d=>{if(!d.versions||!d.versions.length)d.versions=(d.files||[]).map((f,i)=>({id:i+1,ver:f.v||('v'+(i+1)),ts:Date.parse(f.date||d.added||'')/1000||0,path:f.path,fname:(f.path||'').split('/').pop(),size:f.size||0,uploader:'me',notes:f.notes||''}));});}
@@ -735,6 +739,11 @@ $('pq').addEventListener('input',()=>{clearTimeout(deb);deb=setTimeout(loadParts
 $('pg').addEventListener('change',loadParts);
 /* 本机免密期内打开直接进，不用每次输密码 */
 if(LS.iqc_gate&&LS.iqc_until&&+LS.iqc_until>Date.now()){enterApp();}
+/* 自动同步：打开即同步（enterApp→loadAll）；失败自动退避重试；回到前台/网络恢复/每5分钟自动刷新 */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&appVisible()&&(OFFLINE||Date.now()-(+LS.gh_sync||0)>60000))trySync();});
+window.addEventListener('online',()=>{if(appVisible())trySync();});
+window.addEventListener('focus',()=>{if(appVisible()&&(OFFLINE||Date.now()-(+LS.gh_sync||0)>60000))trySync();});
+setInterval(()=>{if(!document.hidden&&appVisible()&&CFG.owner&&CFG.token)trySync();},300000);
 </script>
 <script>
 /* 原生手感：按压涟漪 + APK 内轻震动；禁网页式长按选择菜单 */
