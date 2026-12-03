@@ -561,9 +561,12 @@ function openUpload(pre){
 function setFile(f){pickFile=f;$('drop').innerHTML=`已选择：<b>${esc(f.name)}</b>（${(f.size/1048576).toFixed(2)} MB）`;}
 function newVer(key,title,cat,part,ver){openUpload({dkey:key,title,cat,partno:part,version:ver||'A/0'});}
 async function doUpload(key){
+  if(window.__uploading){return;}
   const f=pickFile||$('m_file').files[0];if(!f){$('m_msg').textContent='请选择文件';return;}
   if(f.size>50*1048576){$('m_msg').textContent='超过50MB限制';return;}
   if(!CFG.owner||!CFG.token){$('m_msg').textContent='请先在云设置连接GitHub';return;}
+  window.__uploading=true;
+  const snap=JSON.stringify(DB.manifest);
   $('m_msg').textContent='上传中…';
   try{
     const b64=b64buf(await f.arrayBuffer());
@@ -578,17 +581,20 @@ async function doUpload(key){
     d.versions.push({id:Date.now(),ver,ts:Math.floor(Date.now()/1000),path,fname:f.name,size:f.size,uploader:USER,notes:note});
     await commitFiles([{path,content:b64},{path:'manifest.json',content:b64str(JSON.stringify(DB.manifest))}],'doc: '+title+' '+ver);
     await cacheSet('db',DB);closeModal();toast('已提交到云仓');loadDocs();
-  }catch(e){$('m_msg').textContent=e.message;}
+  }catch(e){DB.manifest=JSON.parse(snap);loadDocs();$('m_msg').textContent=netMsg(e);}
+  finally{window.__uploading=false;}
 }
 async function delVer(key,id){
-  if(!confirm('删除该版本？云仓文件一并移除'))return;
+  if(!await askConfirm('删除该版本？云仓文件一并移除','删除'))return;
+  const snap=JSON.stringify(DB.manifest);
   const d=DB.manifest.docs.find(x=>x.dkey===key);if(!d)return;
   const v=d.versions.find(x=>x.id===id);if(!v)return;
   d.versions=d.versions.filter(x=>x.id!==id);
   const files=[{path:v.path,content:null}];
   if(!d.versions.length)DB.manifest.docs=DB.manifest.docs.filter(x=>x.dkey!==key);
   files.push({path:'manifest.json',content:b64str(JSON.stringify(DB.manifest))});
-  try{await commitFiles(files,'del: '+v.path);await cacheSet('db',DB);toast('已删除');loadDocs();}catch(e){toast(e.message);}
+  try{await commitFiles(files,'del: '+v.path);await cacheSet('db',DB);toast('已删除');loadDocs();}
+  catch(e){DB.manifest=JSON.parse(snap);loadDocs();toast(netMsg(e));}
 }
 /* ---------- 料号 ---------- */
 function loadParts(){
@@ -642,24 +648,28 @@ function openPart(){modal(`<h3>新增料号</h3><label>料号</label><input id="
 async function doPart(){
   const no=$('p_no').value.trim();if(!no){$('m_msg').textContent='料号必填';return;}
   if(DB.parts.rows.some(r=>r.partno===no)){$('m_msg').textContent='料号已存在';return;}
+  const snapP=JSON.stringify(DB.parts);
   DB.parts.rows.push({partno:no,grp:$('p_grp').value,name:$('p_name').value,model:$('p_model').value,supplier:$('p_sup').value,note:$('p_note').value});
-  try{await putJson('parts.json',DB.parts,'part: +'+no);await cacheSet('db',DB);closeModal();toast('已保存');loadParts();}catch(e){$('m_msg').textContent=e.message;}
+  try{await putJson('parts.json',DB.parts,'part: +'+no);await cacheSet('db',DB);closeModal();toast('已保存');loadParts();}catch(e){DB.parts=JSON.parse(snapP);loadParts();$('m_msg').textContent=netMsg(e);}
 }
 async function delPart(no){
-  if(!confirm('删除料号 '+no+' ？'))return;
+  if(!await askConfirm('删除料号 '+no+' ？','删除'))return;
+  const snap=JSON.stringify(DB.parts);
   DB.parts.rows=DB.parts.rows.filter(r=>r.partno!==no);
-  try{await putJson('parts.json',DB.parts,'part: -'+no);await cacheSet('db',DB);toast('已删除');loadParts();}catch(e){toast(e.message);}
+  try{await putJson('parts.json',DB.parts,'part: -'+no);await cacheSet('db',DB);toast('已删除');loadParts();}
+  catch(e){DB.parts=JSON.parse(snap);loadParts();toast(netMsg(e));}
 }
 function openImport(){modal(`<h3>CSV 导入</h3><p><small>每行：料号,名称,车型,供应商,备注,组别（首行表头自动跳过）</small></p><input type="file" id="i_file" accept=".csv,.txt" style="width:100%;margin-bottom:8px"><textarea id="i_csv" rows="7" style="width:100%" placeholder="粘贴 CSV 内容"></textarea><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doImport()">导入到云仓</button></div>`);
   $('i_file').onchange=async e=>{const f=e.target.files[0];if(f)$('i_csv').value=await f.text();};}
 async function doImport(){
+  const snapImp=JSON.stringify(DB.parts);
   const lines=$('i_csv').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   let n=0;
   for(const l of lines){const c=l.split(',').map(x=>x.trim());if(c[0]==='料号')continue;if(!c[0])continue;
     if(DB.parts.rows.some(r=>r.partno===c[0]))continue;
     DB.parts.rows.push({partno:c[0],name:c[1]||'',model:c[2]||'',supplier:c[3]||'',note:c[4]||'',grp:c[5]||''});n++;}
   if(!n){$('m_msg').textContent='没有新增行（可能已存在）';return;}
-  try{await putJson('parts.json',DB.parts,'import '+n+' parts');await cacheSet('db',DB);closeModal();toast('导入 '+n+' 行');loadParts();}catch(e){$('m_msg').textContent=e.message;}
+  try{await putJson('parts.json',DB.parts,'import '+n+' parts');await cacheSet('db',DB);closeModal();toast('导入 '+n+' 行');loadParts();}catch(e){DB.parts=JSON.parse(snapImp);loadParts();$('m_msg').textContent=netMsg(e);}
 }
 /* ---------- 异常 ---------- */
 function loadIssues(){
@@ -668,9 +678,10 @@ function loadIssues(){
 }
 function openIssue(id,st,ow){modal(`<h3>${id?'更新异常':'登记异常'}</h3>${id?'':`<label>料号</label><input id="s_part"><label>描述</label><textarea id="s_desc" rows="3"></textarea>`}<label>状态</label><select id="s_st">${['待处理','处理中','已关闭'].map(s=>`<option ${st===s?'selected':''}>${s}</option>`).join('')}</select><label>负责人</label><input id="s_ow" value="${esc(ow||USER)}"><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doIssue(${id||0})">保存到云仓</button></div>`);}
 async function doIssue(id){
+  const snapI=JSON.stringify(DB.issues);
   if(id){const r=DB.issues.rows.find(x=>x.id===id);if(r){r.status=$('s_st').value;r.owner=$('s_ow').value;}}
   else{DB.issues.rows.push({id:Date.now(),ts:Math.floor(Date.now()/1000),partno:$('s_part').value,descr:$('s_desc').value,status:$('s_st').value,owner:$('s_ow').value});}
-  try{await putJson('issues.json',DB.issues,'issue update');await cacheSet('db',DB);closeModal();toast('已保存');loadIssues();}catch(e){$('m_msg').textContent=e.message;}
+  try{await putJson('issues.json',DB.issues,'issue update');await cacheSet('db',DB);closeModal();toast('已保存');loadIssues();}catch(e){DB.issues=JSON.parse(snapI);loadIssues();$('m_msg').textContent=netMsg(e);}
 }
 /* ---------- 来料台账 ---------- */
 function supOf(no){const p=DB.parts.rows.find(r=>r.partno===no);return p?p.supplier:'';}
@@ -700,19 +711,20 @@ async function doLedger(id){
   const no=$('L_no').value.trim();if(!no){$('m_msg').textContent='料号必填';return;}
   const v=$('L_v').value;
   const row={id:id||Date.now(),d:$('L_d').value,partno:no,qty:$('L_qty').value,plan:$('L_plan').value,n:$('L_n').value,result:$('L_res').value,verdict:v,disp:$('L_disp').value,inspector:$('L_ins').value};
+  const snapL=JSON.stringify(DB.ledger),snapI2=JSON.stringify(DB.issues);
   if(id){const i=DB.ledger.rows.findIndex(x=>x.id===id);DB.ledger.rows[i]=row;}else DB.ledger.rows.push(row);
   try{
     const files=[{path:'ledger.json',content:b64str(JSON.stringify(DB.ledger))}];
     if(!id&&v!=='合格'&&$('L_issue')&&$('L_issue').checked){DB.issues.rows.push({id:Date.now()+1,ts:Math.floor(Date.now()/1000),partno:no,descr:'来料判定'+v+'：'+row.result,status:'待处理',owner:row.inspector});files.push({path:'issues.json',content:b64str(JSON.stringify(DB.issues))});}
     await commitFiles(files,'ledger: '+no+' '+v);
     await cacheSet('db',DB);closeModal();toast('已保存');loadLedger();loadScore();loadIssues();
-  }catch(e){$('m_msg').textContent=e.message;}
+  }catch(e){DB.ledger=JSON.parse(snapL);DB.issues=JSON.parse(snapI2);loadLedger();loadScore();loadIssues();$('m_msg').textContent=netMsg(e);}
 }
-async function delLedger(id){if(!confirm('删除该批次？'))return;DB.ledger.rows=DB.ledger.rows.filter(x=>x.id!==id);try{await putJson('ledger.json',DB.ledger,'ledger del');await cacheSet('db',DB);toast('已删除');loadLedger();loadScore();}catch(e){toast(e.message);}}
+async function delLedger(id){if(!await askConfirm('删除该批次？','删除'))return;const snap=JSON.stringify(DB.ledger);DB.ledger.rows=DB.ledger.rows.filter(x=>x.id!==id);try{await putJson('ledger.json',DB.ledger,'ledger del');await cacheSet('db',DB);toast('已删除');loadLedger();loadScore();}catch(e){DB.ledger=JSON.parse(snap);loadLedger();loadScore();toast(netMsg(e));}}
 function openLedgerImport(){modal(`<h3>台账 CSV 导入</h3><p><small>每行：日期,料号,批量,抽样方案,样本数,结果,判定,处置,检验员</small></p><textarea id="i_csv" rows="7" style="width:100%"></textarea><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doLedgerImport()">导入</button></div>`);}
-async function doLedgerImport(){const ls=$('i_csv').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let n=0;for(const l of ls){const c=l.split(',').map(x=>x.trim());if(c[0]==='日期'||!c[1])continue;DB.ledger.rows.push({id:Date.now()+n,d:c[0],partno:c[1],qty:c[2]||'',plan:c[3]||'',n:c[4]||'',result:c[5]||'',verdict:c[6]||'合格',disp:c[7]||'',inspector:c[8]||USER});n++;}
+async function doLedgerImport(){const snapLI=JSON.stringify(DB.ledger);const ls=$('i_csv').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let n=0;for(const l of ls){const c=l.split(',').map(x=>x.trim());if(c[0]==='日期'||!c[1])continue;DB.ledger.rows.push({id:Date.now()+n,d:c[0],partno:c[1],qty:c[2]||'',plan:c[3]||'',n:c[4]||'',result:c[5]||'',verdict:c[6]||'合格',disp:c[7]||'',inspector:c[8]||USER});n++;}
  if(!n){$('m_msg').textContent='无有效行';return;}
- try{await putJson('ledger.json',DB.ledger,'ledger import '+n);await cacheSet('db',DB);closeModal();toast('导入 '+n+' 批');loadLedger();loadScore();}catch(e){$('m_msg').textContent=e.message;}}
+ try{await putJson('ledger.json',DB.ledger,'ledger import '+n);await cacheSet('db',DB);closeModal();toast('导入 '+n+' 批');loadLedger();loadScore();}catch(e){DB.ledger=JSON.parse(snapLI);loadLedger();loadScore();$('m_msg').textContent=netMsg(e);}}
 /* ---------- 供应商记分 ---------- */
 function loadScore(){
   const agg={};
@@ -741,14 +753,15 @@ function loadPlan(){
 }
 function openPlan(){modal(`<h3>新增周期试验 / 到期项</h3><label>类型</label><select id="P_k"><option>周期试验</option><option>证书到期</option><option>报告有效期</option></select><label>对象（料号或供应商）</label><input id="P_ref"><label>名称</label><input id="P_name" placeholder="中性盐雾NSS / IATF16949 / RoHS报告…"><label>到期日</label><input id="P_due" type="date"><label>备注</label><input id="P_note"><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doPlan()">保存到云仓</button></div>`);}
 async function doPlan(){const ref=$('P_ref').value.trim(),name=$('P_name').value.trim();if(!ref||!name){$('m_msg').textContent='对象与名称必填';return;}
+ const snapP1=JSON.stringify(DB.plan);
  DB.plan.rows.push({id:Date.now(),kind:$('P_k').value,ref,name,due:$('P_due').value,status:'待完成',notes:$('P_note').value});
- try{await putJson('plan.json',DB.plan,'plan +'+name);await cacheSet('db',DB);closeModal();toast('已保存');loadPlan();}catch(e){$('m_msg').textContent=e.message;}}
-async function donePlan(id){const r=DB.plan.rows.find(x=>x.id===id);if(r){r.status='已完成';r.done_ts=Math.floor(Date.now()/1000);}try{await putJson('plan.json',DB.plan,'plan done');await cacheSet('db',DB);toast('已完成');loadPlan();}catch(e){toast(e.message);}}
-async function delPlan(id){if(!confirm('删除该计划项？'))return;DB.plan.rows=DB.plan.rows.filter(x=>x.id!==id);try{await putJson('plan.json',DB.plan,'plan del');await cacheSet('db',DB);toast('已删除');loadPlan();}catch(e){toast(e.message);}}
+ try{await putJson('plan.json',DB.plan,'plan +'+name);await cacheSet('db',DB);closeModal();toast('已保存');loadPlan();}catch(e){DB.plan=JSON.parse(snapP1);loadPlan();$('m_msg').textContent=netMsg(e);}}
+async function donePlan(id){const snapP2=JSON.stringify(DB.plan);const r=DB.plan.rows.find(x=>x.id===id);if(r){r.status='已完成';r.done_ts=Math.floor(Date.now()/1000);}try{await putJson('plan.json',DB.plan,'plan done');await cacheSet('db',DB);toast('已完成');loadPlan();}catch(e){DB.plan=JSON.parse(snapP2);loadPlan();toast(netMsg(e));}}
+async function delPlan(id){if(!await askConfirm('删除该计划项？','删除'))return;const snap=JSON.stringify(DB.plan);DB.plan.rows=DB.plan.rows.filter(x=>x.id!==id);try{await putJson('plan.json',DB.plan,'plan del');await cacheSet('db',DB);toast('已删除');loadPlan();}catch(e){DB.plan=JSON.parse(snap);loadPlan();toast(netMsg(e));}}
 function openPlanImport(){modal(`<h3>计划 CSV 导入</h3><p><small>每行：类型,对象,名称,到期日,备注（可粘贴2027周期试验计划/待检验清单）</small></p><textarea id="i_csv" rows="7" style="width:100%"></textarea><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doPlanImport()">导入</button></div>`);}
-async function doPlanImport(){const ls=$('i_csv').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let n=0;for(const l of ls){const c=l.split(',').map(x=>x.trim());if(c[0]==='类型'||!c[2])continue;DB.plan.rows.push({id:Date.now()+n,kind:c[0]||'周期试验',ref:c[1]||'',name:c[2],due:c[3]||'',status:'待完成',notes:c[4]||''});n++;}
+async function doPlanImport(){const snapP3=JSON.stringify(DB.plan);const ls=$('i_csv').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let n=0;for(const l of ls){const c=l.split(',').map(x=>x.trim());if(c[0]==='类型'||!c[2])continue;DB.plan.rows.push({id:Date.now()+n,kind:c[0]||'周期试验',ref:c[1]||'',name:c[2],due:c[3]||'',status:'待完成',notes:c[4]||''});n++;}
  if(!n){$('m_msg').textContent='无有效行';return;}
- try{await putJson('plan.json',DB.plan,'plan import '+n);await cacheSet('db',DB);closeModal();toast('导入 '+n+' 项');loadPlan();}catch(e){$('m_msg').textContent=e.message;}}
+ try{await putJson('plan.json',DB.plan,'plan import '+n);await cacheSet('db',DB);closeModal();toast('导入 '+n+' 项');loadPlan();}catch(e){DB.plan=JSON.parse(snapP3);loadPlan();$('m_msg').textContent=netMsg(e);}}
 /* ---------- 检验要点 ---------- */
 function openKeys(no){
   const rel=DB.manifest.docs.filter(d=>docParts(d).includes(no));
@@ -758,7 +771,7 @@ function openKeys(no){
   <label>关键检验项目 / 抽样 / 测试条件</label><textarea id="K_items" rows="6" placeholder="如：外观按SIP-xxx AQL1.0；尺寸关键项…；盐雾NSS 48h 判定…">${esc(cur)}</textarea>
   <div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doKeys('${esc(no)}')">保存到云仓</button></div>`);
 }
-async function doKeys(no){DB.keypoints.map[no]=$('K_items').value;try{await putJson('keypoints.json',DB.keypoints,'keys '+no);await cacheSet('db',DB);closeModal();toast('已保存');}catch(e){$('m_msg').textContent=e.message;}}
+async function doKeys(no){const snapK=JSON.stringify(DB.keypoints);const old=DB.keypoints.map[no];DB.keypoints.map[no]=$('K_items').value;try{await putJson('keypoints.json',DB.keypoints,'keys '+no);await cacheSet('db',DB);closeModal();toast('已保存');}catch(e){if(old===undefined)delete DB.keypoints.map[no];else DB.keypoints.map[no]=old;$('m_msg').textContent=netMsg(e);}}
 /* ---------- 设置 ---------- */
 async function netDiag(){
   const out=[];const box=$('s_diag');box.textContent='诊断中，约需几秒…';
@@ -786,8 +799,11 @@ async function cacheAllDocs(){
   }
   box.textContent='离线包完成：'+ok+' 份已缓存（'+(bytes/1048576).toFixed(1)+'MB），失败 '+fail+'。\n之后断网也能直接打开这些文件。';
 }
-function resetCache(){
-  if(!confirm('只清除本机缓存并重新同步，云端数据不受影响，确定？'))return;
+function askConfirm(msg,okText){return new Promise(res=>{window.__cfm=res;modal('<h3>请确认</h3><div class="msg">'+esc(msg)+'</div><div class="act"><button onclick="__cfmDone(false)">取消</button><button class="danger" onclick="__cfmDone(true)">'+esc(okText||'确定')+'</button></div>');});}
+function __cfmDone(v){const f=window.__cfm;window.__cfm=null;closeModal();if(f)f(v);}
+function netMsg(e){const m=(e&&(e.message||String(e)))||'未知错误';return /Failed to fetch|超时|NetworkError|load failed/i.test(m)?'网络中断，本次未提交，数据保持原样，请稍后重试（'+m+'）':m;}
+async function resetCache(){
+  if(!await askConfirm('只清除本机缓存并重新同步，云端数据不受影响，确定？','清除并重建'))return;
   try{indexedDB.deleteDatabase('iqc-cloud');}catch(e){}
   delete LS.gh_sync;delete LS.gh_detail;delete LS.gh_err;
   location.reload();
