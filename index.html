@@ -351,7 +351,9 @@ function gh(path,opt){opt=opt||{};return fetch('https://api.github.com'+path,Obj
 function repoBase(){return '/repos/'+CFG.owner+'/'+CFG.repo;}
 async function rawText(path){const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(r.status===404)return null;if(!r.ok)throw new Error('读取 '+path+' 失败 '+r.status);return await r.text();}
 async function rawBlob(path){const hit=await cacheGet('file:'+path);if(hit)return hit;const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(!r.ok)throw new Error('下载失败 '+r.status);const b=await r.blob();cacheSet('file:'+path,b);return b;}
-async function fileSha(path){const r=await gh(repoBase()+'/contents/'+path);if(r.status===404)return null;if(!r.ok)throw new Error('meta '+r.status);return (await r.json()).sha;}
+async function fileSha(path){const r=await gh(repoBase()+'/contents/'+path+'?ref=main&_='+Date.now(),{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('meta '+r.status);const j=await r.json();return (j&&!Array.isArray(j))?j.sha:null;}
+/* 兜底：contents GET 偶发404/无sha时，从 git tree 直接取 blob sha */
+async function blobSha(path){try{const tr=await gh(repoBase()+'/git/trees/main?recursive=1&_='+Date.now(),{cache:'no-store'});if(!tr.ok)return null;const j=await tr.json();const hit=(j.tree||[]).find(t=>t.path===path);return hit?hit.sha:null;}catch(e){return null;}}
 function b64buf(buf){const u8=new Uint8Array(buf);let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s);}
 function b64str(s){return b64buf(new TextEncoder().encode(s).buffer);}
 async function commitFiles(files,msg){
@@ -374,7 +376,22 @@ async function commitFiles(files,msg){
   const up=await gh(repoBase()+'/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:(await nc.json()).sha})});
   if(!up.ok)throw new Error('ref '+up.status);
 }
-async function putJson(path,obj,msg){const sha=await fileSha(path);const r=await gh(repoBase()+'/contents/'+path,{method:'PUT',body:JSON.stringify({message:msg,content:b64str(JSON.stringify(obj)),sha:sha||undefined})});if(!r.ok)throw new Error('写入 '+path+' '+r.status);}
+async function putJson(path,obj,msg){
+  const mk=()=>({message:msg,content:b64str(JSON.stringify(obj))});
+  let last='';
+  for(let attempt=0;attempt<3;attempt++){
+    let sha=null;
+    try{sha=await fileSha(path);}catch(e){last=e.message;}
+    if(!sha)sha=await blobSha(path);
+    const body=mk(); if(sha)body.sha=sha;
+    const r=await gh(repoBase()+'/contents/'+path,{method:'PUT',body:JSON.stringify(body)});
+    if(r.ok)return;
+    last=await r.text().catch(()=>'');
+    if((r.status===409||r.status===422)&&attempt<2){await new Promise(s=>setTimeout(s,700*(attempt+1)));continue;}
+    throw new Error('写入 '+path+' '+r.status);
+  }
+  throw new Error('写入 '+path+' 重试失败');
+}
 /* ---------- 加载 / 同步 ---------- */
 async function loadAll(){
   if(!CFG.owner||!CFG.token){OFFLINE=true;$('offbanner').classList.remove('hide');$('offbanner').textContent='尚未连接云仓：请到“云设置”填写用户名与 Token';const c=await cacheGet('db');if(c)DB=c;renderAll();return;}
