@@ -211,11 +211,13 @@ tbody tr:hover{background:transparent}
 #t-docs tbody td:nth-child(1) .tlink{display:block;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;text-align:left;font-size:14.5px;line-height:1.45}
 }
 /* ---------- 窄屏底部 TabBar（原生 APP 导航） ---------- */
-nav button .ti{font-size:15px;line-height:1;margin-right:5px}
+nav button .ti{display:inline-flex;align-items:center;font-size:15px;line-height:1;margin-right:5px}
+nav button .ti svg{width:16px;height:16px}
 @media(max-width:720px){
 nav{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;display:flex;overflow:visible;background:rgba(255,255,255,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid rgba(30,60,120,.07);box-shadow:0 -6px 24px rgba(30,60,120,.08);border-radius:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10.5px;font-weight:500;letter-spacing:0;padding:7px 0;background:none;box-shadow:none;border-radius:12px;white-space:nowrap;overflow:visible;text-overflow:clip;color:#7a879c;min-width:0}
 nav button .ti{font-size:19px;line-height:1;margin:0}
+nav button .ti svg{width:21px;height:21px}
 nav button.on{background:linear-gradient(135deg,#e8f0fe,#f2f7ff);color:var(--b);box-shadow:none}
 nav button:active{transform:scale(.94)}
 main{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
@@ -669,8 +671,17 @@ document.addEventListener('pointerdown',function(e){
 document.addEventListener('contextmenu',function(e){if(!e.target.closest('input,textarea'))e.preventDefault();});
 /* 导航改图标+短标签：窄屏底部 TabBar，桌面顶部图标导航 */
 (function(){
-var map={'质量文档库':['文档','📄'],'料号查询':['料号','🔍'],'来料异常':['异常','⚠️'],'来料台账':['台账','📋'],'供应商记分':['记分','📊'],'周期计划':['计划','📅'],'云设置':['云设','⚙️'],'用户管理':['用户','👤']};
-document.querySelectorAll('nav button').forEach(function(b){var m=map[b.textContent.trim()];if(m)b.innerHTML='<span class="ti">'+m[1]+'</span><span class="tt">'+m[0]+'</span>';});
+function ic(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';}
+var map={
+'质量文档库':['文档','<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4"/><path d="M9.5 12h5M9.5 16h5"/>'],
+'料号查询':['料号','<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/>'],
+'来料异常':['异常','<path d="M12 4 21 20H3z"/><path d="M12 10v4.5"/><path d="M12 17.2v.3"/>'],
+'来料台账':['台账','<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/>'],
+'供应商记分':['记分','<path d="M4 20h16"/><path d="M7 16v-4M12 16V8M17 16v-7"/>'],
+'周期计划':['计划','<rect x="4" y="6" width="16" height="15" rx="2"/><path d="M4 10.5h16M8 3v4M16 3v4"/>'],
+'云设置':['云设','<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'],
+'用户管理':['用户','<circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/>']};
+document.querySelectorAll('nav button').forEach(function(b){var m=map[b.textContent.trim()];if(m)b.innerHTML='<span class="ti">'+ic(m[1])+'</span><span class="tt">'+m[0]+'</span>';});
 })();
 </script>
 </body>
