@@ -439,6 +439,15 @@ async function putJson(path,obj,msg){
 }
 /* ---------- 加载 / 同步 ---------- */
 function tmo(p,ms){return Promise.race([p.catch(()=>null),new Promise(r=>setTimeout(()=>r(null),ms))]);}
+function mergeKeep(k,cloud,local){
+  if(!local)return cloud;
+  if(k==='keypoints')return {map:Object.assign({},(cloud||{}).map,(local||{}).map)};
+  const arrK={parts:'rows',manifest:'docs',issues:'rows',ledger:'rows',plan:'rows'}[k];
+  const keyOf={parts:r=>r.partno,manifest:d=>d.dkey,issues:r=>r.id,ledger:r=>r.id,plan:r=>r.id}[k];
+  if(!arrK||!keyOf||!cloud||!cloud[arrK]||!local[arrK])return local;
+  const m={};cloud[arrK].forEach(x=>{m[keyOf(x)]=x;});local[arrK].forEach(x=>{m[keyOf(x)]=x;});
+  const out=Object.assign({},cloud);out[arrK]=Object.values(m);return out;
+}
 async function loadAll(){
   const gen=++__syncGen;
   if(!CFG.owner||!CFG.token){OFFLINE=true;$('offbanner').classList.remove('hide');$('offbanner').textContent='尚未连接云仓：请到“云设置”填写用户名与 Token';const c=await tmo(cacheGet('db'),3000);if(c)DB=c;renderAll();return;}
@@ -453,7 +462,9 @@ async function loadAll(){
         const t0=Date.now();
         const t=await rawText(path);
         if(gen!==__syncGen)return; /* 已有更新的同步在跑：放弃本次旧结果 */
-        if((__lastWrite[path]||0)>t0){detail.push(k+' ↻ 取数期间有写入，保留本机新数据');continue;}
+        if((__lastWrite[path]||0)>t0){
+          if(t!=null){try{DB[k]=mergeKeep(k,JSON.parse(t),DB[k]);}catch(_){}}
+          detail.push(k+' ↻ 取数期间有写入，云端与本机已合并');continue;}
         if(t==null){
           /* 云端本就没有该文件（如尚未建计划）：视为空，不算失败、不重试 */
           if(k==='manifest'&&old&&old.manifest&&old.manifest.docs&&old.manifest.docs.length){DB.manifest=old.manifest;detail.push(k+' ○ 云端无文件，暂用本机缓存');}
