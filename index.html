@@ -415,6 +415,7 @@ async function loadAll(){
     const lg=await rawText('ledger.json'),pl=await rawText('plan.json'),kp=await rawText('keypoints.json');
     DB.ledger=lg?JSON.parse(lg):{rows:[]};DB.plan=pl?JSON.parse(pl):{rows:[]};DB.keypoints=kp?JSON.parse(kp):{map:{}};
     const sp=await rawText('suppliers.json');DB.suppliers=sp?JSON.parse(sp):{rows:[]};
+    const dp=await rawText('dispatch.json');DB.dispatch=dp?JSON.parse(dp):{};
     OFFLINE=false;LS.gh_sync=Date.now();await cacheSet('db',DB);
   }catch(e){OFFLINE=true;const c=await cacheGet('db');if(c)DB=c;toast('云仓读取失败，使用缓存：'+e.message);}
   $('offbanner').classList.toggle('hide',!OFFLINE);
@@ -549,8 +550,11 @@ function openPartView(no){
   const iss=DB.issues.rows.filter(x=>x.partno===no).slice(-3).reverse();
   const lgs=DB.ledger.rows.filter(x=>x.partno===no).slice(-3).reverse();
   const cur=DB.keypoints.map[no]||'';
+  const dsp=(DB.dispatch||{})[no]||null;
+  const dspHtml=dsp?`<label>QMS派工/免检（2026-12-03快照）</label><div class="kv"><small>售后1072：${esc(dsp.i1072)||'—'} · 二期1070：${esc(dsp.i1070)||'—'} · 三期1140：${esc(dsp.i1140)||'—'} · 华南1251：${esc(dsp.i1251)||'—'}${dsp.xa92?' · XA92：'+esc(dsp.xa92):''}<br>${dsp.exempt?'〔免检〕':''}${dsp.pending?'〔QMS待派工〕':''}${dsp.td?'〔拆解件：'+esc(dsp.td)+'〕':''}${!dsp.exempt&&!dsp.pending&&!dsp.td?'正常派工':''}</small></div>`:'';
   modal(`<h3>${esc(no)}</h3>
   <p><small>${esc(r.name||'')} ${r.grp?`· <span class="tag g-${esc(r.grp)}">${esc(r.grp)}</span>`:''}</small><br><small>车型：${esc(r.model)||'—'} · 供应商${sups.length>1?'（'+sups.length+'家）':''}：${sups.length?sups.map(esc).join('、'):'—'}</small>${allr.some(x=>x.note)?`<br><small>备注：${[...new Set(allr.map(x=>x.note).filter(Boolean))].map(esc).join('；')}</small>`:''}</p>
+  ${dspHtml}
   <label>关联文档（${rel.length}）</label>${rel.length?rel.map(d=>`<div style="margin:4px 0"><button class="ghost" onclick="dl('${esc(latest(d).path)}','${esc(latest(d).fname)}')">${esc(d.title)}（${esc(latest(d).ver)}）</button></div>`).join(''):'<small>暂无，可在文档库上传时填该料号</small>'}
   <label>检验要点</label><div class="kv">${cur?esc(cur):'未填写，点下方“编辑要点”补充'}</div>
   ${iss.length?`<label>最近异常</label>`+iss.map(i=>`<div><small>${fmt(i.ts)} · <span class="tag st-${esc(i.status)}">${esc(i.status)}</span> ${esc(i.descr)}</small></div>`).join(''):''}
