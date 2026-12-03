@@ -412,9 +412,10 @@ async function loadAll(){
   renderAll();
 }
 function syncNow(){loadAll().then(()=>toast(OFFLINE?'仍离线':'已同步 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})));}
-function renderAll(){loadDocs();loadParts();loadIssues();loadLedger();loadScore();loadPlan();$('s_sync').textContent=LS.gh_sync?fmt(LS.gh_sync/1000):'—';$('s_owner').value=CFG.owner;$('s_repo').value=CFG.repo;$('s_token').value=CFG.token;}
+function renderAll(){normDocs();loadDocs();loadParts();loadIssues();loadLedger();loadScore();loadPlan();$('s_sync').textContent=LS.gh_sync?fmt(LS.gh_sync/1000):'—';$('s_owner').value=CFG.owner;$('s_repo').value=CFG.repo;$('s_token').value=CFG.token;}
 /* ---------- 文档 ---------- */
-function latest(d){return d.versions[d.versions.length-1];}
+function normDocs(){DB.manifest.docs.forEach(d=>{if(!d.versions||!d.versions.length)d.versions=(d.files||[]).map((f,i)=>({id:i+1,ver:f.v||('v'+(i+1)),ts:Date.parse(f.date||d.added||'')/1000||0,path:f.path,fname:(f.path||'').split('/').pop(),size:f.size||0,uploader:'me',notes:f.notes||''}));});}
+function latest(d){if(!d.versions||!d.versions.length)normDocs();return d.versions[d.versions.length-1];}
 function docParts(d){return d.partnos&&d.partnos.length?d.partnos:(d.partno?[d.partno]:[]);}
 const BASE_CATS=['SIP','检验报告','标准规范','检验记录','质量分析','认证合规','图纸','规格书','国家标准','整改报告','不良分析','五原则分析','其他'];
 function allCats(){const s=new Set(BASE_CATS);DB.manifest.docs.forEach(d=>s.add(d.cat));return [...s];}
