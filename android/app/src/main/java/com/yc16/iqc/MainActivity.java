@@ -2,7 +2,10 @@ package com.yc16.iqc;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -18,6 +21,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // 浅色状态栏 + 深色图标，与 ColorOS 皮肤一体
+        if (Build.VERSION.SDK_INT >= 23) {
+            getWindow().setStatusBarColor(Color.parseColor("#f5f8fd"));
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        } else {
+            getWindow().setStatusBarColor(Color.parseColor("#0e2a47"));
+        }
         if (hasChrome()) {
             try {
                 startActivity(new Intent(this, com.google.androidbrowserhelper.trusted.LauncherActivity.class));
@@ -39,6 +49,14 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // 原生手感：禁双指缩放/回弹/长按选择
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        wv.setLongClickable(false);
+        wv.setOnLongClickListener(v -> true);
+        wv.setHapticFeedbackEnabled(true);
         wv.addJavascriptInterface(new SaveBridge(this), "AndroidSave");
         wv.setWebViewClient(new WebViewClient() {
             @Override

@@ -8,6 +8,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -51,6 +53,20 @@ public class SaveBridge {
         } catch (final Exception e) {
             toast("打开失败:" + e.getMessage());
         }
+    }
+
+    @JavascriptInterface
+    public void vibrate() {
+        // 按钮轻触震动，原生手感；无需运行时权限（VIBRATE 为普通权限）
+        try {
+            Vibrator v = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator()) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                v.vibrate(VibrationEffect.createOneShot(12, VibrationEffect.DEFAULT_AMPLITUDE));
+            } else {
+                v.vibrate(12);
+            }
+        } catch (Exception ignored) {}
     }
 
     private Uri save(String name, byte[] data) throws Exception {
