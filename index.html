@@ -310,6 +310,7 @@ function doInstall(){if(deferredInstall){deferredInstall.prompt();deferredInstal
         <button onclick="saveSet()">保存</button>
         <button class="pri" onclick="testSet()">保存并测试连接</button>
         <button onclick="exportJson()">导出JSON备份</button>
+        <button onclick="openRestore()">导入JSON备份</button>
         <button onclick="netDiag()">网络自诊断</button>
         <button onclick="cacheAllDocs()">离线包：缓存全部文档</button>
         <button onclick="resetCache()">清除本机缓存并重建</button>
@@ -820,6 +821,28 @@ async function resetCache(){
 function saveSet(){CFG.owner=$('s_owner').value.trim();CFG.repo=$('s_repo').value.trim()||'iqc-data';CFG.token=$('s_token').value.trim();LS.gh_owner=CFG.owner;LS.gh_repo=CFG.repo;LS.gh_token=CFG.token;toast('已保存');}
 async function testSet(){saveSet();try{const r=await gh(repoBase());if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();$('s_msg').textContent='';toast('连接成功：'+j.full_name+(j.private?'（私有✓）':'（公开⚠建议改私有）'));syncNow();}catch(e){$('s_msg').textContent='连接失败：'+e.message;}}
 function exportJson(){const blob=new Blob([JSON.stringify({exported:new Date().toISOString(),manifest:DB.manifest,parts:DB.parts,issues:DB.issues,ledger:DB.ledger,plan:DB.plan,keypoints:DB.keypoints},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='IQC云仓备份_'+new Date().toISOString().slice(0,10)+'.json';a.click();}
+function openRestore(){modal('<h3>导入 JSON 备份</h3><p><small>选择此前“导出JSON备份”得到的文件。导入会用备份内容覆盖云仓对应模块，覆盖前会两次确认。</small></p><input type="file" id="r_file" accept=".json,application/json" style="width:100%;margin-bottom:8px"><div class="msg" id="m_msg"></div><div class="act"><button onclick="closeModal()">取消</button><button class="pri" onclick="doRestore()">校验并预览</button></div>');}
+async function doRestore(){
+  const f=$('r_file').files[0];if(!f){$('m_msg').textContent='请先选择备份文件';return;}
+  let bk;try{bk=JSON.parse(await f.text());}catch(e){$('m_msg').textContent='文件不是有效 JSON：'+(e.message||e);return;}
+  const mods=['manifest','parts','issues','ledger','plan','keypoints'],pick={},cnt=[];
+  for(const k of mods){const v=bk[k];if(!v)continue;
+    const n=(v.docs&&v.docs.length)||(v.rows&&v.rows.length)||(v.map&&Object.keys(v.map).length)||0;
+    if(!n)continue;pick[k]=v;cnt.push(k+'：'+n+' 条');}
+  if(!cnt.length){$('m_msg').textContent='备份里没有可恢复的数据';return;}
+  window.__restorePick=pick;
+  modal('<h3>恢复预览</h3><div class="msg">将覆盖云仓以下模块：<br>'+cnt.join('<br>')+'<br><br>覆盖后原云端内容不可撤销，请确认备份是你要的版本。</div><div class="act"><button onclick="closeModal()">取消</button><button class="danger" onclick="__restoreGo()">确认覆盖恢复</button></div>');
+}
+async function __restoreGo(){
+  const pick=window.__restorePick;window.__restorePick=null;closeModal();
+  if(!pick)return;
+  if(!await askConfirm('最后确认：用备份覆盖云仓数据？','覆盖恢复'))return;
+  const snap=JSON.stringify(DB),done=[];
+  try{
+    for(const k of Object.keys(pick)){await putJson(k+'.json',pick[k],'restore '+k);DB[k]=pick[k];done.push(k);}
+    await cacheSet('db',DB);toast('恢复完成：'+done.join('/'));loadAll();
+  }catch(e){DB=JSON.parse(snap);renderAll();toast('恢复中断（已写入 '+done.length+' 个模块）：'+netMsg(e));}
+}
 /* ---------- 导航 ---------- */
 function switchTab(t){__useq++;
   LS.iqc_tab=t;
