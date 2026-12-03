@@ -443,7 +443,12 @@ async function loadAll(){
       const path=k+'.json';
       try{
         const t=await rawText(path);
-        if(t==null)throw new Error('HTTP 404');
+        if(t==null){
+          /* 云端本就没有该文件（如尚未建计划）：视为空，不算失败、不重试 */
+          if(k==='manifest'&&old&&old.manifest&&old.manifest.docs&&old.manifest.docs.length){DB.manifest=old.manifest;detail.push(k+' ○ 云端无文件，暂用本机缓存');}
+          else{DB[k]=defs[k];detail.push(k+' ○ 空（云端暂无此文件）');}
+          continue;
+        }
         DB[k]=JSON.parse(t);
         detail.push(k+' ✓ '+(t.length/1024).toFixed(0)+'K');
         cacheSet('json:'+path,t).catch(()=>{});
@@ -460,8 +465,7 @@ async function loadAll(){
     /* 空结果保护：云端明明有数据却解析出空库时，一律回退缓存，不显示0份 */
     if((!DB.manifest||!DB.manifest.docs||!DB.manifest.docs.length)&&old&&old.manifest&&old.manifest.docs&&old.manifest.docs.length){DB=old;fails.push('manifest.json：空结果已回退缓存');}
     LS.gh_detail='最近同步 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})+'\n'+detail.join('\n');
-    const freshEmpty=fails.length===Object.keys(defs).length&&!old&&fails.every(f=>f.indexOf('404')>=0);
-    if(fails.length&&!freshEmpty){
+    if(fails.length){
       OFFLINE=true;LS.gh_err=fails.join('；');
       scheduleRetry();
     }else{
