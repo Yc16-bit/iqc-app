@@ -800,7 +800,7 @@ async function cacheAllDocs(){
   }
   box.textContent='离线包完成：'+ok+' 份已缓存（'+(bytes/1048576).toFixed(1)+'MB），失败 '+fail+'。\n之后断网也能直接打开这些文件。';
 }
-function askConfirm(msg,okText){return new Promise(res=>{window.__cfm=res;modal('<h3>请确认</h3><div class="msg">'+esc(msg)+'</div><div class="act"><button onclick="__cfmDone(false)">取消</button><button class="danger" onclick="__cfmDone(true)">'+esc(okText||'确定')+'</button></div>');});}
+function askConfirm(msg,okText){return new Promise(res=>{modal('<h3>请确认</h3><div class="msg">'+esc(msg)+'</div><div class="act"><button onclick="__cfmDone(false)">取消</button><button class="danger" onclick="__cfmDone(true)">'+esc(okText||'确定')+'</button></div>');window.__cfm=res;});}
 function __cfmDone(v){const f=window.__cfm;if(!f)return;window.__cfm=null;$('mask').classList.add('hide');f(v);}
 function netMsg(e){const m=(e&&(e.message||String(e)))||'未知错误';
   if(/Failed to fetch|超时|NetworkError|load failed|网络连接失败/i.test(m))return '网络中断，本次未提交，数据保持原样，请稍后重试';
