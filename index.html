@@ -366,8 +366,26 @@ function gh(path,opt){opt=opt||{};
     await new Promise(rs=>setTimeout(rs,400*(i+1)*(i+1)));
   }})();}
 function repoBase(){return '/repos/'+CFG.owner+'/'+CFG.repo;}
-async function rawText(path){try{const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(r.status===404)return null;if(!r.ok)throw new Error('HTTP '+r.status);return await r.text();}catch(e){throw new Error(path+'：'+(e.message||e));}}
-async function rawBlob(path){const hit=await cacheGet('file:'+path);if(hit)return hit;const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(!r.ok)throw new Error('下载失败 '+r.status);const b=await r.blob();cacheSet('file:'+path,b);return b;}
+function rawUrl(path){return 'https://raw.githubusercontent.com/'+CFG.owner+'/'+CFG.repo+'/main/'+path.split('/').map(encodeURIComponent).join('/');}
+/* 双通道下载：GitHub API 与 raw 互为备份，正文传输中断自动换通道重试 */
+async function fetchText(path){
+  let lastErr='';
+  for(let i=0;i<3;i++){
+    try{const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(r.status===404)return null;if(!r.ok)throw new Error('HTTP '+r.status);return await r.text();}catch(e){lastErr=e.message||String(e);}
+    try{const r=await fetch(rawUrl(path),{headers:{Authorization:'Bearer '+CFG.token}});if(r.status===404)return null;if(!r.ok)throw new Error('HTTP '+r.status);return await r.text();}catch(e){lastErr=e.message||String(e);}
+  }
+  throw new Error(lastErr||'下载失败');
+}
+async function rawText(path){try{return await fetchText(path);}catch(e){throw new Error(path+'：'+(e.message||e));}}
+async function rawBlob(path){
+  const hit=await cacheGet('file:'+path);if(hit)return hit;
+  let lastErr='';
+  for(let i=0;i<3;i++){
+    try{const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(!r.ok)throw new Error('HTTP '+r.status);const b=await r.blob();cacheSet('file:'+path,b);return b;}catch(e){lastErr=e.message||String(e);}
+    try{const r=await fetch(rawUrl(path),{headers:{Authorization:'Bearer '+CFG.token}});if(!r.ok)throw new Error('HTTP '+r.status);const b=await r.blob();cacheSet('file:'+path,b);return b;}catch(e){lastErr=e.message||String(e);}
+  }
+  throw new Error(lastErr||'下载失败');
+}
 async function fileSha(path){const r=await gh(repoBase()+'/contents/'+path+'?ref=main&_='+Date.now(),{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('meta '+r.status);const j=await r.json();return (j&&!Array.isArray(j))?j.sha:null;}
 /* 兜底：contents GET 偶发404/无sha时，从 git tree 直接取 blob sha */
 async function blobSha(path){try{const tr=await gh(repoBase()+'/git/trees/main?recursive=1&_='+Date.now(),{cache:'no-store'});if(!tr.ok)return null;const j=await tr.json();const hit=(j.tree||[]).find(t=>t.path===path);return hit?hit.sha:null;}catch(e){return null;}}
@@ -412,18 +430,32 @@ async function putJson(path,obj,msg){
 /* ---------- 加载 / 同步 ---------- */
 async function loadAll(){
   if(!CFG.owner||!CFG.token){OFFLINE=true;$('offbanner').classList.remove('hide');$('offbanner').textContent='尚未连接云仓：请到“云设置”填写用户名与 Token';const c=await cacheGet('db');if(c)DB=c;renderAll();return;}
-  try{
-    const m=await rawText('manifest.json'),p=await rawText('parts.json'),i=await rawText('issues.json');
-    DB.manifest=m?JSON.parse(m):{docs:[]};DB.parts=p?JSON.parse(p):{rows:[]};DB.issues=i?JSON.parse(i):{rows:[]};
-    const lg=await rawText('ledger.json'),pl=await rawText('plan.json'),kp=await rawText('keypoints.json');
-    DB.ledger=lg?JSON.parse(lg):{rows:[]};DB.plan=pl?JSON.parse(pl):{rows:[]};DB.keypoints=kp?JSON.parse(kp):{map:{}};
-    const sp=await rawText('suppliers.json');DB.suppliers=sp?JSON.parse(sp):{rows:[]};
-    const dp=await rawText('dispatch.json');DB.dispatch=dp?JSON.parse(dp):{};
-    const di=await rawText('dwgindex.json');DB.dwgindex=di?JSON.parse(di):{rows:[]};
-    OFFLINE=false;delete LS.gh_err;LS.gh_sync=Date.now();retryN=0;clearTimeout(retryTimer);await cacheSet('db',DB);
-  }catch(e){OFFLINE=true;LS.gh_err=(e.message||String(e));const c=await cacheGet('db');if(c)DB=c;toast('云仓读取失败，先用缓存，正在自动重试');scheduleRetry();}
+  const old=await cacheGet('db');
+  const defs={manifest:{docs:[]},parts:{rows:[]},issues:{rows:[]},ledger:{rows:[]},plan:{rows:[]},keypoints:{map:{}},suppliers:{rows:[]},dispatch:{},dwgindex:{rows:[]}};
+  const fails=[];
+  for(const k of Object.keys(defs)){
+    const path=k+'.json';
+    try{
+      const t=await rawText(path);
+      DB[k]=t?JSON.parse(t):defs[k];
+      if(t)cacheSet('json:'+path,t);
+    }catch(e){
+      fails.push(path);
+      const pc=await cacheGet('json:'+path);
+      if(pc){try{DB[k]=JSON.parse(pc);}catch(_){DB[k]=(old&&old[k])||defs[k];}}
+      else DB[k]=(old&&old[k])||defs[k];
+    }
+  }
+  if(fails.length){
+    OFFLINE=true;LS.gh_err=fails.join('、')+' 下载中断（这些已用本机缓存，其余已更新）';
+    if(fails.includes('manifest.json')&&old)DB=old;
+    scheduleRetry();
+  }else{
+    OFFLINE=false;delete LS.gh_err;LS.gh_sync=Date.now();retryN=0;clearTimeout(retryTimer);
+  }
+  if(!fails.includes('manifest.json'))await cacheSet('db',DB);
   $('offbanner').classList.toggle('hide',!OFFLINE);
-  if(OFFLINE)$('offbanner').textContent='离线模式：显示本机缓存数据 · 失败原因：'+(LS.gh_err||'未知')+' · 正在自动重试';
+  if(OFFLINE)$('offbanner').textContent='部分未同步：'+(LS.gh_err||'未知')+' · 正在自动重试';
   renderAll();
 }
 let retryTimer=0,retryN=0,lastTry=0;
