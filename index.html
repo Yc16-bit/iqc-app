@@ -351,7 +351,17 @@ function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('iqc-cloud'
 async function cacheSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
 async function cacheGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
 /* ---------- GitHub API ---------- */
-function gh(path,opt){opt=opt||{};return fetch('https://api.github.com'+path,Object.assign({},opt,{headers:Object.assign({'Authorization':'Bearer '+CFG.token,'Accept':'application/vnd.github+json'},opt.headers||{},opt.body?{'Content-Type':'application/json'}:{})}));}
+function gh(path,opt){opt=opt||{};
+  const url='https://api.github.com'+path;
+  const mk=()=>fetch(url,Object.assign({},opt,{headers:Object.assign({'Authorization':'Bearer '+CFG.token,'Accept':'application/vnd.github+json'},opt.headers||{},opt.body?{'Content-Type':'application/json'}:{})}));
+  const method=(opt.method||'GET').toUpperCase();
+  if(method!=='GET')return mk();
+  return (async()=>{for(let i=0;i<4;i++){
+    let r;
+    try{r=await mk();}catch(e){if(i===3)throw new Error('网络连接失败，请切换网络或稍后再点一次');await new Promise(rs=>setTimeout(rs,400*(i+1)*(i+1)));continue;}
+    if(r.ok||((r.status<500&&r.status!==429))||i===3)return r;
+    await new Promise(rs=>setTimeout(rs,400*(i+1)*(i+1)));
+  }})();}
 function repoBase(){return '/repos/'+CFG.owner+'/'+CFG.repo;}
 async function rawText(path){const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(r.status===404)return null;if(!r.ok)throw new Error('读取 '+path+' 失败 '+r.status);return await r.text();}
 async function rawBlob(path){const hit=await cacheGet('file:'+path);if(hit)return hit;const r=await gh(repoBase()+'/contents/'+path,{headers:{Accept:'application/vnd.github.raw+json'}});if(!r.ok)throw new Error('下载失败 '+r.status);const b=await r.blob();cacheSet('file:'+path,b);return b;}
@@ -446,7 +456,7 @@ async function dl(path,fname){
     else if(/\.(png|jpe?g|gif|webp|bmp)$/i.test(fname)){body='<img src="'+u+'" style="max-width:100%;max-height:60vh;border-radius:8px">';}
     else{body='<div class="empty"><div>▦</div>该格式不支持在线预览，请下载后本地打开</div>';}
     modal('<h3>'+esc(fname)+'</h3>'+body+'<div class="act"><button onclick="closeModal()">关闭</button><button class="ghost" onclick="openViewTab()">新标签页打开</button><button class="pri" onclick=\'saveView(${JSON.stringify(fname)})\'>下载原件</button></div>');
-  }catch(e){toast(e.message);}
+  }catch(e){toast('打开失败：'+(e.message||e)+'（已自动重试，仍失败请再点一次）');}
 }
 function openViewTab(){if(viewURL)window.open(viewURL,'_blank');}
 function saveView(fname){if(!viewURL)return;const a=document.createElement('a');a.href=viewURL;a.download=fname;document.body.appendChild(a);a.click();a.remove();}
