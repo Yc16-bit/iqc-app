@@ -239,6 +239,7 @@ function doInstall(){if(deferredInstall){deferredInstall.prompt();deferredInstal
     <small id="g_sub">个人专属 · 数据存于你的 GitHub 私有仓库</small>
     <label id="g_l1">密码</label><input id="gp1" type="password">
     <div id="g_wrap2" class="hide"><label>再输一次</label><input id="gp2" type="password"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:10px 0 2px;font-size:13px;color:#5b6b84"><input type="checkbox" id="g_rem" checked style="width:16px;height:16px"> 本机免密 30 天（公用设备请取消）</label>
     <div class="msg" id="gmsg"></div>
     <button class="pri loginbtn" onclick="gateGo()">进 入</button>
   </div>
@@ -336,12 +337,13 @@ const firstRun=!LS.iqc_gate;
 if(firstRun){$('g_title').textContent='设置本机密码';$('g_sub').textContent='首次使用：设一个只在这台设备用的解锁密码';$('g_wrap2').classList.remove('hide');$('g_l1').textContent='新密码';}
 async function gateGo(){
   const p=$('gp1').value;
-  if(firstRun){if(p.length<4){$('gmsg').textContent='至少4位';return;}if(p!==$('gp2').value){$('gmsg').textContent='两次不一致';return;}LS.iqc_gate=await sha('iqc'+p);enterApp();return;}
-  if(await sha('iqc'+p)===LS.iqc_gate){enterApp();}else{$('gmsg').textContent='密码不对';}
+  if(firstRun){if(p.length<4){$('gmsg').textContent='至少4位';return;}if(p!==$('gp2').value){$('gmsg').textContent='两次不一致';return;}LS.iqc_gate=await sha('iqc'+p);rememberSession();enterApp();return;}
+  if(await sha('iqc'+p)===LS.iqc_gate){rememberSession();enterApp();}else{$('gmsg').textContent='密码不对';}
 }
+function rememberSession(){const c=$('g_rem');if(c&&c.checked){LS.iqc_until=String(Date.now()+30*864e5);}else{delete LS.iqc_until;}}
 $('gp1').addEventListener('keydown',e=>{if(e.key==='Enter')gateGo();});
 function enterApp(){$('gate').classList.add('hide');$('app').classList.remove('hide');$('who').textContent='个人专属';loadAll();switchTab(LS.iqc_tab||'docs');}
-function lockNow(){$('app').classList.add('hide');$('gate').classList.remove('hide');$('gp1').value='';}
+function lockNow(){delete LS.iqc_until;$('app').classList.add('hide');$('gate').classList.remove('hide');$('gp1').value='';}
 /* ---------- IndexedDB 缓存 ---------- */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('iqc-cloud',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function cacheSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
@@ -669,6 +671,8 @@ $('dq').addEventListener('input',()=>{clearTimeout(deb);deb=setTimeout(loadDocs,
 $('dcat').addEventListener('change',loadDocs);
 $('pq').addEventListener('input',()=>{clearTimeout(deb);deb=setTimeout(loadParts,200);});
 $('pg').addEventListener('change',loadParts);
+/* 本机免密期内打开直接进，不用每次输密码 */
+if(LS.iqc_gate&&LS.iqc_until&&+LS.iqc_until>Date.now()){enterApp();}
 </script>
 <script>
 /* 原生手感：按压涟漪 + APK 内轻震动；禁网页式长按选择菜单 */
