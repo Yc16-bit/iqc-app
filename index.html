@@ -210,6 +210,18 @@ tbody tr:hover{background:transparent}
 #t-docs tbody td:nth-child(5),#t-docs tbody td:nth-child(6){display:none}
 #t-docs tbody td:nth-child(1) .tlink{display:block;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;text-align:left;font-size:14.5px;line-height:1.45}
 }
+/* ---------- 窄屏底部 TabBar（原生 APP 导航） ---------- */
+nav button .ti{font-size:15px;line-height:1;margin-right:5px}
+@media(max-width:720px){
+nav{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;display:flex;overflow:visible;background:rgba(255,255,255,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid rgba(30,60,120,.07);box-shadow:0 -6px 24px rgba(30,60,120,.08);border-radius:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10.5px;font-weight:500;letter-spacing:0;padding:7px 0;background:none;box-shadow:none;border-radius:12px;white-space:nowrap;overflow:visible;text-overflow:clip;color:#7a879c;min-width:0}
+nav button .ti{font-size:19px;line-height:1;margin:0}
+nav button.on{background:linear-gradient(135deg,#e8f0fe,#f2f7ff);color:var(--b);box-shadow:none}
+nav button:active{transform:scale(.94)}
+main{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+footer{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.mask{z-index:60}
+}
 </style>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});}
@@ -655,6 +667,11 @@ document.addEventListener('pointerdown',function(e){
   }catch(_){}
 },{passive:true});
 document.addEventListener('contextmenu',function(e){if(!e.target.closest('input,textarea'))e.preventDefault();});
+/* 导航改图标+短标签：窄屏底部 TabBar，桌面顶部图标导航 */
+(function(){
+var map={'质量文档库':['文档','📄'],'料号查询':['料号','🔍'],'来料异常':['异常','⚠️'],'来料台账':['台账','📋'],'供应商记分':['记分','📊'],'周期计划':['计划','📅'],'云设置':['云设','⚙️'],'用户管理':['用户','👤']};
+document.querySelectorAll('nav button').forEach(function(b){var m=map[b.textContent.trim()];if(m)b.innerHTML='<span class="ti">'+m[1]+'</span><span class="tt">'+m[0]+'</span>';});
+})();
 </script>
 </body>
 </html>
