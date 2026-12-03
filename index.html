@@ -308,7 +308,10 @@ function doInstall(){if(deferredInstall){deferredInstall.prompt();deferredInstal
         <button onclick="saveSet()">保存</button>
         <button class="pri" onclick="testSet()">保存并测试连接</button>
         <button onclick="exportJson()">导出JSON备份</button>
+        <button onclick="netDiag()">网络自诊断</button>
+        <button onclick="cacheAllDocs()">离线包：缓存全部文档</button>
       </div>
+      <div class="msg" id="s_diag" style="white-space:pre-wrap;margin-top:10px"></div>
       <p style="margin-top:16px"><small>
         架构：APP 外壳放在公开仓库（仅代码，无数据）经 GitHub Pages 托管；全部料号 / 文档 / 异常记录存于<b>私有仓库</b>，仅你的 Token 可读写。<br>
         Token 只保存在本机浏览器，不会上传到任何第三方；不用时可在 GitHub 设置里随时撤销。<br>
@@ -458,7 +461,8 @@ async function dl(path,fname){
     else if(/\.(png|jpe?g|gif|webp|bmp)$/i.test(fname)){body='<img src="'+u+'" style="max-width:100%;max-height:60vh;border-radius:8px">';}
     else{body='<div class="empty"><div>▦</div>该格式不支持在线预览，请下载后本地打开</div>';}
     modal('<h3>'+esc(fname)+'</h3>'+body+'<div class="act"><button onclick="closeModal()">关闭</button><button class="ghost" onclick="openViewTab()">新标签页打开</button><button class="pri" onclick=\'saveView(${JSON.stringify(fname)})\'>下载原件</button></div>');
-  }catch(e){toast('打开失败：'+(e.message||e)+'（已自动重试，仍失败请再点一次）');}
+  }catch(e){toast('打开失败：'+(e.message||e));
+    modal('<h3>暂时无法打开 '+esc(fname)+'</h3><div class="msg">原因：'+(OFFLINE?'当前处于离线模式，且该文件本机尚未缓存过。':'云仓连接失败（已自动重试）。')+'<br><br>解决办法：<br>1. 联网后点右上“同步”，再打开一次该文件——成功打开过的文件会自动缓存，之后断网也能看。<br>2. 需要整库离线：到“云设”点「离线包：缓存全部文档」。<br>3. 一直连不上：到“云设”点「网络自诊断」，把结果截图发我。<br><br><small>错误详情：'+esc(e.message||e)+'</small></div><div class="act"><button onclick="closeModal()">知道了</button></div>');}
 }
 function openViewTab(){if(viewURL)window.open(viewURL,'_blank');}
 function saveView(fname){if(!viewURL)return;const a=document.createElement('a');a.href=viewURL;a.download=fname;document.body.appendChild(a);a.click();a.remove();}
@@ -687,6 +691,32 @@ function openKeys(no){
 }
 async function doKeys(no){DB.keypoints.map[no]=$('K_items').value;try{await putJson('keypoints.json',DB.keypoints,'keys '+no);await cacheSet('db',DB);closeModal();toast('已保存');}catch(e){$('m_msg').textContent=e.message;}}
 /* ---------- 设置 ---------- */
+async function netDiag(){
+  const out=[];const box=$('s_diag');box.textContent='诊断中，约需几秒…';
+  async function t(name,url,opt){
+    try{const r=await fetch(url,opt);let extra='';
+      if(name.indexOf('Token')>=0){try{const j=await r.json();extra='（剩余额度'+(j.rate?j.rate.remaining:'?')+'）';}catch(e){}}
+      out.push(name+'：HTTP '+r.status+extra+(r.status===401?' ← Token无效或已撤销':(r.status===404?' ← 私有库未授权时404属正常':'')));
+    }catch(e){out.push(name+'：✗ '+(e.message||e)+' ← 网络层被断（DNS/封锁/无网）');}
+  }
+  await t('① GitHub API 连通','https://api.github.com/?_='+Date.now());
+  await t('② Token 校验','https://api.github.com/rate_limit',{headers:{Authorization:'Bearer '+CFG.token}});
+  await t('③ Pages 外壳连通','https://yc16-bit.github.io/iqc-app/manifest.json?_='+Date.now());
+  await t('④ raw 直连','https://raw.githubusercontent.com/Yc16-bit/iqc-app/main/manifest.json?_='+Date.now());
+  out.push('本机时间：'+new Date().toLocaleString('zh-CN',{hour12:false}));
+  box.textContent=out.join('\n')+'\n把这段截图发我即可定位问题。';
+}
+async function cacheAllDocs(){
+  const box=$('s_diag');const paths=[];const seen=new Set();
+  DB.manifest.docs.forEach(d=>{const v=latest(d);if(v&&v.path&&!seen.has(v.path)){seen.add(v.path);paths.push(v.path);}});
+  if(!paths.length){box.textContent='当前无文档可缓存（请先联网同步一次）。';return;}
+  let ok=0,fail=0,bytes=0;
+  for(let i=0;i<paths.length;i++){
+    box.textContent='离线包下载中 '+(i+1)+'/'+paths.length+'（已缓存 '+ok+'，失败 '+fail+'）';
+    try{const b=await rawBlob(paths[i]);ok++;bytes+=b.size||0;}catch(e){fail++;if(fail>5){box.textContent+='\n连续失败，已停止：请检查网络后重试';return;}}
+  }
+  box.textContent='离线包完成：'+ok+' 份已缓存（'+(bytes/1048576).toFixed(1)+'MB），失败 '+fail+'。\n之后断网也能直接打开这些文件。';
+}
 function saveSet(){CFG.owner=$('s_owner').value.trim();CFG.repo=$('s_repo').value.trim()||'iqc-data';CFG.token=$('s_token').value.trim();LS.gh_owner=CFG.owner;LS.gh_repo=CFG.repo;LS.gh_token=CFG.token;toast('已保存');}
 async function testSet(){saveSet();try{const r=await gh(repoBase());if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();$('s_msg').textContent='';toast('连接成功：'+j.full_name+(j.private?'（私有✓）':'（公开⚠建议改私有）'));syncNow();}catch(e){$('s_msg').textContent='连接失败：'+e.message;}}
 function exportJson(){const blob=new Blob([JSON.stringify({exported:new Date().toISOString(),manifest:DB.manifest,parts:DB.parts,issues:DB.issues,ledger:DB.ledger,plan:DB.plan,keypoints:DB.keypoints},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='IQC云仓备份_'+new Date().toISOString().slice(0,10)+'.json';a.click();}
