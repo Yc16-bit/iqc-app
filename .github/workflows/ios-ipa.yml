@@ -1,0 +1,72 @@
+name: ios-ipa
+on:
+  push:
+    paths:
+      - '.github/workflows/ios-ipa.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ios-ipa
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-13, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 心跳回报
+        run: |
+          mkdir -p builds-ios
+          echo "${{ matrix.os }} $(date -u +%FT%TZ)" > builds-ios/started-${{ matrix.os }}.txt
+          git config user.name "kata-builder"
+          git config user.email "builder@localhost"
+          git add builds-ios
+          git commit -m "ios run started ${{ matrix.os }}"
+          git push
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: 拉取源码并构建 ipa
+        run: |
+          SRC_URL=$(cat builds-ios/src-url.txt)
+          curl -L -o /tmp/src.tar.gz "$SRC_URL"
+          mkdir -p "$RUNNER_TEMP/app"
+          tar -xzf /tmp/src.tar.gz -C "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP/app"
+          {
+            flutter pub get
+            flutter build ios --release --no-codesign
+            mkdir -p Payload
+            cp -R build/ios/iphoneos/Runner.app Payload/
+            zip -q -r Kata.ipa Payload
+            cp Kata.ipa "$GITHUB_WORKSPACE/Kata.ipa"
+          } > "$RUNNER_TEMP/build.log" 2>&1
+      - name: 回传下载链接或失败日志
+        if: always()
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p builds-ios
+          if [ -f Kata.ipa ]; then
+            cp Kata.ipa builds-ios/Kata.ipa
+            echo "repo:builds-ios/Kata.ipa" > builds-ios/ipa-link-${{ matrix.os }}.txt
+          fi
+          if [ -f "$RUNNER_TEMP/build.log" ]; then
+            tail -c 12000 "$RUNNER_TEMP/build.log" > builds-ios/build-log-${{ matrix.os }}.txt
+          else
+            echo "no build log" > builds-ios/build-log-${{ matrix.os }}.txt
+          fi
+          git config user.name "kata-builder"
+          git config user.email "builder@localhost"
+          git add builds-ios
+          git commit -m "ios 构建结果" || true
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push && break || sleep 15
+          done
+# retry 2026-12-14T03:33:05Z
+# retry2 2026-12-14T03:49:38Z
+# retry3 2026-12-14T03:56:22Z
