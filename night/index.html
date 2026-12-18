@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IQC 夜间自主巡检面板</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--line:#e6eaf2;--txt:#1b2333;--sub:#6b7690;--ok:#12a150;--bad:#e5484d;--warn:#d98324}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{display:flex;gap:18px;padding:18px;align-items:flex-start;flex-wrap:wrap}
+.phone{flex:0 0 auto;background:#0d1220;border-radius:34px;padding:12px;box-shadow:0 12px 34px rgba(16,24,40,.18)}
+.phone iframe{width:390px;height:800px;border:0;border-radius:24px;background:#fff;display:block}
+.side{flex:1 1 420px;min-width:340px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h1{font-size:18px;margin:0 0 4px}
+h2{font-size:15px;margin:0 0 10px}
+small{color:var(--sub)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.row:last-child{border-bottom:0}
+.tag{font-size:12px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.ok{background:#e7f7ee;color:var(--ok)}.bad{background:#fdecec;color:var(--bad)}.warn{background:#fdf3e3;color:var(--warn)}.run{background:#eaf1ff;color:#2f6bff}
+.note{color:var(--sub);font-size:12px;margin-top:8px}
+ul{margin:6px 0 0;padding-left:18px}
+li{margin:3px 0}
+.pill{display:inline-block;background:#eef2fb;color:#41507a;border-radius:8px;padding:2px 8px;font-size:12px;margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <div class="phone"><iframe id="app" src="../index.html" title="手机尺寸模拟"></iframe></div>
+    <div class="note" style="text-align:center;max-width:414px">左侧是 390×800 手机尺寸的真实 App。<br>要看到数据需自行输入你的解锁密码与 Token（只存在你本机）。</div>
+  </div>
+  <div class="side">
+    <div class="card">
+      <h1>夜间自主巡检</h1>
+      <small>我在手机模拟环境里跑日常使用流程，发现问题即修复并复测；需要你拍板的事项留到明天。</small>
+      <div class="row"><span>当前线上版本</span><b id="ver">—</b></div>
+      <div class="row"><span>最近更新</span><b id="ts">—</b></div>
+      <div class="row"><span>巡检轮次</span><b id="round">—</b></div>
+      <div class="row"><span>状态</span><span class="tag run" id="state">读取中</span></div>
+      <div class="note">面板每 20 秒自动刷新，无需手动操作。</div>
+    </div>
+    <div class="card">
+      <h2>本轮检查项</h2>
+      <div id="checks"><small>加载中…</small></div>
+    </div>
+    <div class="card">
+      <h2>已修复</h2>
+      <div id="fixed"><small>暂无</small></div>
+    </div>
+    <div class="card">
+      <h2>等你明天决策</h2>
+      <div id="decisions"><small>暂无</small></div>
+    </div>
+  </div>
+</div>
+<script>
+function esc(s){return String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+async function tick(){
+  try{
+    const r=await fetch('./status.json?_='+Date.now(),{cache:'no-store'});
+    const j=await r.json();
+    document.getElementById('ver').textContent=j.version||'—';
+    document.getElementById('ts').textContent=j.updated||'—';
+    document.getElementById('round').textContent=j.round||'—';
+    const st=document.getElementById('state');
+    st.textContent=j.state||'进行中';st.className='tag '+(j.state_class||'run');
+    document.getElementById('checks').innerHTML=(j.checks||[]).map(c=>'<div class="row"><span>'+esc(c.name)+'</span><span class="tag '+(c.ok?'ok':(c.warn?'warn':'bad'))+'">'+esc(c.ok?'通过':(c.warn?'待观察':'问题'))+(c.note?' · '+esc(c.note):'')+'</span></div>').join('')||'<small>暂无</small>';
+    document.getElementById('fixed').innerHTML=(j.fixed||[]).map(f=>'<div class="row"><span>'+esc(f)+'</span></div>').join('')||'<small>暂无</small>';
+    document.getElementById('decisions').innerHTML=(j.decisions||[]).map(d=>'<div class="row"><span>'+esc(d)+'</span></div>').join('')||'<small>暂无</small>';
+  }catch(e){document.getElementById('state').textContent='面板读取失败';}
+}
+tick();setInterval(tick,20000);
+</script>
+</body>
+</html>
